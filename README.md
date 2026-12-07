@@ -16,6 +16,7 @@
 [![Turborepo](https://img.shields.io/badge/Turborepo-Monorepo-EF4444?style=for-the-badge&logo=turborepo&logoColor=white)](https://turbo.build/)
 [![Shopify FlashList](https://img.shields.io/badge/Shopify-FlashList_60FPS-7AB55C?style=for-the-badge&logo=shopify&logoColor=white)](https://shopify.github.io/flash-list/)
 [![Tests Passing](https://img.shields.io/badge/Tests-20_Suites_%2F_66_Passed-10B981?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](./LICENSE)
 [![Halal Certified](https://img.shields.io/badge/Certification-100%25_Halal_Pure-D97706?style=for-the-badge&logo=star&logoColor=white)](https://en.wikipedia.org/wiki/Halal)
 
 <br />
@@ -195,6 +196,13 @@ adb install -r "$env:USERPROFILE\Downloads\<halal-market-build>.apk"
 │  Emblem Monogram          ۞         8-Point Rub el Hizb Geometric Star │
 └────────────────────────────────────────────────────────────────────────┘
 ```
+
+---
+
+## 📦 Releases & License
+
+- **Prebuilt Android APKs**: Download the latest signed release APK directly from [GitHub Releases](https://github.com/Abdulgeni/Seller-mobile/releases).
+- **License**: Released under the **[MIT License](./LICENSE)** — Copyright © 2026 Abdulgeni. Free to use, modify, and distribute with attribution.
 
 ---
 
