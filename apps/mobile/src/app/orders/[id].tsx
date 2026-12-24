@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { defaultApiClient, queryKeys } from "@repo/api";
 import {
   assertValidOrderTransition,
@@ -13,32 +14,36 @@ import {
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
+  fontFamilies,
+  hapticFeedback,
   KineticStatusFlip,
   Skeleton,
   t,
   tokens,
 } from "@repo/ui";
 import { CustomerMessagesModal } from "../../features/messages/CustomerMessagesModal";
+import {
+  formatOrderMoment,
+  orderedActions,
+  statusTitle,
+  transitionLabel,
+} from "../../features/orders/orderDetailFormat";
+import { customerInitials, formatOrderTotal, orderStatusVariant } from "../../features/orders/orderListFormat";
 import { PackingSlipExportModal } from "../../features/orders/PackingSlipExportModal";
 import { PaymentSheetModal } from "../../features/payments/PaymentSheetModal";
+import { useAppTheme } from "../../features/theme/ThemeContext";
 
-const getBadgeVariant = (status: OrderStatus): "new" | "accepted" | "packed" | "shipped" | "delivered" | "cancelled" => {
-  switch (status) {
-    case "NEW": return "new";
-    case "ACCEPTED": return "accepted";
-    case "PACKED": return "packed";
-    case "SHIPPED": return "shipped";
-    case "DELIVERED": return "delivered";
-    case "CANCELLED": return "cancelled";
-  }
-};
+// The summary card is deep emerald in both day and night, like the dashboard's treasury card.
+const hero = tokens.colors.dark;
+
+type IconName = keyof typeof Ionicons.glyphMap;
 
 export default function OrderDetailScreen(): React.JSX.Element {
   const params = useLocalSearchParams<{ id?: string; action?: string }>();
   const orderId = params.id ?? "";
   const queryClient = useQueryClient();
+  const { isDark, colors } = useAppTheme();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showMessagesModal, setShowMessagesModal] = useState(false);
   const [showPackingSlipModal, setShowPackingSlipModal] = useState(false);
@@ -74,7 +79,7 @@ export default function OrderDetailScreen(): React.JSX.Element {
       // 2. Snapshot previous value
       const previousOrder = queryClient.getQueryData<Order>(queryKeys.orders.detail(orderId));
 
-      // 3. Optimistically patch cache
+      // 3. Optimistically patch cache (the server's own timeline entry replaces this one)
       if (previousOrder) {
         const optimisticOrder: Order = {
           ...previousOrder,
@@ -86,8 +91,7 @@ export default function OrderDetailScreen(): React.JSX.Element {
               id: `tl_opt_${Date.now()}`,
               status: toStatus,
               timestamp: new Date().toISOString(),
-              actor: "Merchant (Optimistic)",
-              note: `Optimistic transition to ${toStatus}`,
+              actor: "You",
             },
           ],
         };
@@ -103,14 +107,14 @@ export default function OrderDetailScreen(): React.JSX.Element {
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       Alert.alert(
-        "Transition Rolled Back",
-        err.message || "Failed to transition order status. Rolled back to previous state."
+        "Couldn't update the order",
+        err.message || "The change was not saved and the order is back to its previous status."
       );
     },
     onSuccess: (updated) => {
+      // The status badge flips and the timeline grows, so no extra alert is needed.
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       queryClient.setQueryData(queryKeys.orders.detail(orderId), updated);
-      Alert.alert("Status Updated", `Order status updated to ${updated.status}`);
     },
     onSettled: () => {
       // 5. Invalidate on settled
@@ -119,10 +123,6 @@ export default function OrderDetailScreen(): React.JSX.Element {
     },
   });
 
-  const handleCollectPayment = () => {
-    setShowPaymentModal(true);
-  };
-
   useEffect(() => {
     if (params.action === "accept" && order?.status === "NEW" && !hasAutoAcceptedRef.current && !transitionMutation.isPending) {
       hasAutoAcceptedRef.current = true;
@@ -130,29 +130,45 @@ export default function OrderDetailScreen(): React.JSX.Element {
     }
   }, [params.action, order?.status, transitionMutation]);
 
+  const runTransition = (toStatus: OrderStatus) => {
+    hapticFeedback.buttonPress();
+    if (toStatus !== "CANCELLED") {
+      transitionMutation.mutate(toStatus);
+      return;
+    }
+    // Cancelling ends the order for good, so it asks first.
+    Alert.alert("Cancel this order?", "A cancelled order can't be reopened.", [
+      { text: "Keep order", style: "cancel" },
+      { text: t("orders.cancel"), style: "destructive", onPress: () => transitionMutation.mutate("CANCELLED") },
+    ]);
+  };
+
+  const screen = [styles.container, { backgroundColor: colors.bgCanvas }];
+
   if (!orderId) {
     return (
-      <View style={styles.container}>
-        <EmptyState title="Invalid Order ID" description="No order ID was provided in the route." />
+      <View style={screen}>
+        <EmptyState title="Invalid order link" description="No order ID was provided in the route." />
       </View>
     );
   }
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <Skeleton height={140} borderRadius={tokens.radii.md} />
-        <View style={{ height: tokens.spacing.md }} />
-        <Skeleton height={160} borderRadius={tokens.radii.md} />
+      <View style={screen}>
+        <Skeleton height={190} borderRadius={tokens.radii.sheet + 4} />
+        <Skeleton height={50} borderRadius={tokens.radii.full} />
+        <Skeleton height={170} borderRadius={tokens.radii.sheet} />
+        <Skeleton height={200} borderRadius={tokens.radii.sheet} />
       </View>
     );
   }
 
   if (isError || !order) {
     return (
-      <View style={styles.container}>
+      <View style={screen}>
         <EmptyState
-          title="Order Not Found"
+          title="Order not found"
           description={error instanceof Error ? error.message : "Could not load order details"}
           actionTitle={t("common.retry")}
           onAction={() => refetch()}
@@ -161,258 +177,446 @@ export default function OrderDetailScreen(): React.JSX.Element {
     );
   }
 
-  const nextActions = getNextOrderStatuses(order.status);
+  const actions = orderedActions(getNextOrderStatuses(order.status));
+  const forward = actions.filter((s) => s !== "CANCELLED");
+  const canCancel = actions.includes("CANCELLED");
+  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const cardStyle = [styles.card, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }];
+  const goldEdge = isDark ? "rgba(212, 175, 106, 0.28)" : "rgba(142, 106, 40, 0.22)";
+
+  const quickAction = (label: string, icon: IconName, onPress: () => void) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => {
+        hapticFeedback.selection();
+        onPress();
+      }}
+      style={[styles.quickAction, { borderColor: goldEdge, backgroundColor: colors.bgRaised }]}
+    >
+      <Ionicons name={icon} size={16} color={colors.gold} />
+      <Text style={[styles.quickActionText, { color: colors.textPrimary }]}>{label}</Text>
+    </Pressable>
+  );
+
+  const contactRow = (icon: IconName, text: string) => (
+    <View style={styles.contactRow}>
+      <Ionicons name={icon} size={15} color={colors.textSecondary} />
+      <Text style={[styles.contactText, { color: colors.textSecondary }]}>{text}</Text>
+    </View>
+  );
+
+  const moneyRow = (label: string, value: string, strong = false) => (
+    <View style={styles.moneyRow}>
+      <Text style={[strong ? styles.moneyLabelStrong : styles.moneyLabel, { color: strong ? colors.textPrimary : colors.textSecondary }]}>
+        {label}
+      </Text>
+      <Text style={[strong ? styles.moneyValueStrong : styles.moneyValue, { color: colors.textPrimary }]}>{value}</Text>
+    </View>
+  );
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Header Info */}
-      <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.orderNumber}>{order.orderNumber}</Text>
+    <ScrollView style={{ backgroundColor: colors.bgCanvas }} contentContainerStyle={styles.container}>
+      {/* Summary */}
+      <View style={styles.heroCard}>
+        <View style={styles.heroTop}>
+          <View style={styles.heroIdentity}>
+            <Text style={styles.heroLabel}>ORDER</Text>
+            <Text style={styles.heroNumber} numberOfLines={1}>
+              {order.orderNumber}
+            </Text>
+            <Text style={styles.heroMeta}>Placed {formatOrderMoment(order.createdAt)}</Text>
+          </View>
           <KineticStatusFlip status={order.status}>
-            <Badge label={order.status} variant={getBadgeVariant(order.status)} />
+            <Badge label={order.status} variant={orderStatusVariant(order.status)} size="sm" />
           </KineticStatusFlip>
         </View>
-        <Text style={styles.orderDate}>Placed on {new Date(order.createdAt).toLocaleDateString()}</Text>
-      </Card>
+        <View style={styles.heroDivider} />
+        <View style={styles.heroBottom}>
+          <View>
+            <Text style={styles.heroLabel}>{t("orders.total").toUpperCase()}</Text>
+            <Text style={styles.heroTotal}>{formatOrderTotal(order.currency, order.total)}</Text>
+          </View>
+          <Text style={styles.heroMeta}>
+            {itemCount} {itemCount === 1 ? "piece" : "pieces"}
+          </Text>
+        </View>
+      </View>
 
-      {/* Customer Information */}
-      <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardHeading}>{t("orders.customer")}</Text>
-          <View style={{ flexDirection: "row", gap: tokens.spacing.xs }}>
+      {/* Next step */}
+      {actions.length > 0 && (
+        <View style={styles.actions}>
+          {forward.map((status, index) => (
             <Button
-              title="📄 Slip"
-              size="sm"
-              variant="outline"
-              onPress={() => setShowPackingSlipModal(true)}
+              key={status}
+              title={transitionLabel(status)}
+              variant={index === 0 ? "gold" : "outline"}
+              size="lg"
+              loading={transitionMutation.isPending && transitionMutation.variables === status}
+              disabled={transitionMutation.isPending}
+              onPress={() => runTransition(status)}
             />
-            <Button
-              title="💬 Message"
-              size="sm"
-              variant="outline"
-              onPress={() => setShowMessagesModal(true)}
-            />
+          ))}
+          {canCancel && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("orders.cancel")}
+              disabled={transitionMutation.isPending}
+              onPress={() => runTransition("CANCELLED")}
+              style={styles.cancelLink}
+            >
+              <Text style={[styles.cancelText, { color: colors.critical }]}>{t("orders.cancel")}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      {/* Customer */}
+      <View style={cardStyle}>
+        <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>{t("orders.customer").toUpperCase()}</Text>
+        <View style={styles.customerRow}>
+          <View style={[styles.monogram, { backgroundColor: colors.goldSubtle }]}>
+            <Text style={[styles.monogramText, { color: colors.gold }]}>{customerInitials(order.customer.name)}</Text>
+          </View>
+          <View style={styles.customerText}>
+            <Text style={[styles.customerName, { color: colors.textPrimary }]}>{order.customer.name}</Text>
+            {contactRow("call-outline", order.customer.phone)}
+            {contactRow("location-outline", order.customer.shippingAddress)}
           </View>
         </View>
-        <Text style={styles.customerName}>{order.customer.name}</Text>
-        <Text style={styles.customerDetail}>📞 {order.customer.phone}</Text>
-        <Text style={styles.customerDetail}>📍 {order.customer.shippingAddress}</Text>
-
-        <View style={{ marginTop: tokens.spacing.md }}>
-          <Button
-            title={`Collect Payment (${order.currency} ${order.total.toLocaleString()})`}
-            variant="outline"
-            onPress={handleCollectPayment}
-          />
+        <View style={styles.quickActions}>
+          {quickAction("Message", "chatbubble-ellipses-outline", () => setShowMessagesModal(true))}
+          {quickAction("Packing slip", "document-text-outline", () => setShowPackingSlipModal(true))}
         </View>
-      </Card>
+        <Button
+          title={`Collect payment \u00B7 ${formatOrderTotal(order.currency, order.total)}`}
+          variant="outline"
+          onPress={() => setShowPaymentModal(true)}
+        />
+      </View>
 
-      {/* Line Items */}
-      <Card>
-        <Text style={styles.cardHeading}>Items ({order.items.length})</Text>
-        {order.items.map((item) => (
-          <View key={item.id} style={styles.itemRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.itemTitle}>{item.productTitle}</Text>
-              <Text style={styles.itemSku}>SKU: {item.sku} | Qty: {item.quantity}</Text>
+      {/* Items */}
+      <View style={cardStyle}>
+        <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>
+          ITEMS {"\u00B7"} {order.items.length}
+        </Text>
+        {order.items.map((item, index) => (
+          <View
+            key={item.id}
+            style={[
+              styles.itemRow,
+              index > 0 ? { borderTopColor: colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth } : null,
+            ]}
+          >
+            <View style={styles.itemText}>
+              <Text style={[styles.itemTitle, { color: colors.textPrimary }]}>{item.productTitle}</Text>
+              <Text style={[styles.itemMeta, { color: colors.textSecondary }]}>
+                {item.quantity} {"\u00D7"} {formatOrderTotal(order.currency, item.unitPrice)} {"\u00B7"} SKU {item.sku}
+              </Text>
             </View>
-            <Text style={styles.itemPrice}>
-              {order.currency} {item.subtotal.toLocaleString()}
+            <Text style={[styles.itemPrice, { color: colors.textPrimary }]}>
+              {formatOrderTotal(order.currency, item.subtotal)}
             </Text>
           </View>
         ))}
-
-        <View style={styles.divider} />
-        <View style={styles.rowBetween}>
-          <Text style={styles.totalLabel}>{t("orders.total")}</Text>
-          <Text style={styles.totalAmount}>
-            {order.currency} {order.total.toLocaleString()}
-          </Text>
+        <View style={[styles.totals, { borderTopColor: colors.borderSubtle }]}>
+          {moneyRow("Subtotal", formatOrderTotal(order.currency, order.subtotal))}
+          {order.shippingFee > 0 && moneyRow("Delivery", formatOrderTotal(order.currency, order.shippingFee))}
+          {order.discountTotal > 0 && moneyRow("Discount", `-${formatOrderTotal(order.currency, order.discountTotal)}`)}
+          {moneyRow(t("orders.total"), formatOrderTotal(order.currency, order.total), true)}
         </View>
-      </Card>
+      </View>
 
-      {/* Order Status Timeline */}
-      <Card>
-        <Text style={styles.cardHeading}>{t("orders.timeline")}</Text>
-        {order.timeline.map((event) => (
-          <View key={event.id} style={styles.timelineRow}>
-            <View style={styles.timelineDot} />
-            <View style={{ flex: 1, marginLeft: tokens.spacing.sm }}>
-              <Text style={styles.timelineStatus}>{event.status}</Text>
-              <Text style={styles.timelineActor}>{event.actor}</Text>
-              <Text style={styles.timelineTime}>{new Date(event.timestamp).toLocaleTimeString()}</Text>
-              {event.note && <Text style={styles.timelineNote}>{event.note}</Text>}
-            </View>
-          </View>
-        ))}
-      </Card>
-
-      {/* Status Action Buttons */}
-      {nextActions.length > 0 && (
-        <View style={styles.actionsContainer}>
-          <Text style={styles.actionsHeading}>Available Actions</Text>
-          <View style={styles.actionsButtons}>
-            {nextActions.map((targetStatus) => {
-              const isCancel = targetStatus === "CANCELLED";
-              return (
-                <Button
-                  key={targetStatus}
-                  title={`Transition to ${targetStatus}`}
-                  variant={isCancel ? "danger" : "primary"}
-                  loading={transitionMutation.isPending}
-                  onPress={() => transitionMutation.mutate(targetStatus)}
+      {/* Timeline */}
+      <View style={cardStyle}>
+        <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>{t("orders.timeline").toUpperCase()}</Text>
+        {order.timeline.map((event, index) => {
+          const isLatest = index === order.timeline.length - 1;
+          return (
+            <View key={event.id} style={styles.timelineRow}>
+              <View style={styles.timelineRail}>
+                <View
+                  style={[
+                    styles.timelineDot,
+                    { backgroundColor: isLatest ? colors.gold : colors.bgSurface, borderColor: isLatest ? colors.gold : colors.borderStrong },
+                  ]}
                 />
-              );
-            })}
-          </View>
-        </View>
-      )}
+                {!isLatest && <View style={[styles.timelineLine, { backgroundColor: colors.borderSubtle }]} />}
+              </View>
+              <View style={styles.timelineText}>
+                <Text style={[styles.timelineStatus, { color: isLatest ? colors.gold : colors.textPrimary }]}>
+                  {statusTitle(event.status)}
+                </Text>
+                <Text style={[styles.timelineMeta, { color: colors.textSecondary }]}>
+                  {event.actor} {"\u00B7"} {formatOrderMoment(event.timestamp)}
+                </Text>
+                {event.note ? (
+                  <Text style={[styles.timelineNote, { color: colors.textSecondary }]}>{event.note}</Text>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+      </View>
 
-      {order && (
-        <PaymentSheetModal
-          order={order}
-          visible={showPaymentModal}
-          onClose={() => setShowPaymentModal(false)}
-          onSuccess={() => {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
-          }}
-        />
-      )}
+      <PaymentSheetModal
+        order={order}
+        visible={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        onSuccess={() => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+        }}
+      />
 
-      {order && (
-        <CustomerMessagesModal
-          order={order}
-          visible={showMessagesModal}
-          onClose={() => setShowMessagesModal(false)}
-        />
-      )}
+      <CustomerMessagesModal
+        order={order}
+        visible={showMessagesModal}
+        onClose={() => setShowMessagesModal(false)}
+      />
 
-      {order && (
-        <PackingSlipExportModal
-          order={order}
-          visible={showPackingSlipModal}
-          onClose={() => setShowPackingSlipModal(false)}
-        />
-      )}
+      <PackingSlipExportModal
+        order={order}
+        visible={showPackingSlipModal}
+        onClose={() => setShowPackingSlipModal(false)}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.md,
-    backgroundColor: tokens.colors.light.background,
+    padding: 20,
+    paddingBottom: 48,
+    gap: 16,
   },
-  rowBetween: {
+
+  // Summary (always deep emerald)
+  heroCard: {
+    backgroundColor: hero.bgSurface,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: "rgba(212, 175, 106, 0.34)",
+    padding: 22,
+    gap: 16,
+  },
+  heroTop: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
+    gap: 12,
   },
-  orderNumber: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
+  heroIdentity: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
   },
-  orderDate: {
-    fontSize: 12,
-    color: tokens.colors.light.contentMuted,
+  heroLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 10.5,
+    letterSpacing: 1.8,
+    color: hero.gold,
+  },
+  heroNumber: {
+    fontFamily: fontFamilies.display,
+    fontSize: 24,
+    letterSpacing: -0.3,
+    color: hero.textPrimary,
+  },
+  heroMeta: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12.5,
+    color: hero.textSecondary,
+  },
+  heroDivider: {
+    height: 1,
+    backgroundColor: "rgba(212, 175, 106, 0.20)",
+  },
+  heroBottom: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+  },
+  heroTotal: {
+    fontFamily: fontFamilies.display,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -0.8,
+    color: hero.textPrimary,
+    fontVariant: ["tabular-nums"],
     marginTop: 4,
   },
-  cardHeading: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    marginBottom: tokens.spacing.sm,
+
+  // Actions
+  actions: {
+    gap: 10,
+  },
+  cancelLink: {
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelText: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
+  },
+
+  // Cards
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
+    gap: 14,
+  },
+  cardLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
+  },
+  customerRow: {
+    flexDirection: "row",
+    gap: 14,
+  },
+  monogram: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  monogramText: {
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 17,
+  },
+  customerText: {
+    flex: 1,
+    gap: 5,
   },
   customerName: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 16,
   },
-  customerDetail: {
-    fontSize: 13,
-    color: tokens.colors.light.contentSecondary,
-    marginTop: 4,
-  },
-  itemRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: tokens.spacing.xs,
-  },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
-  },
-  itemSku: {
-    fontSize: 12,
-    color: tokens.colors.light.contentMuted,
-  },
-  itemPrice: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: tokens.colors.light.border,
-    marginVertical: tokens.spacing.sm,
-  },
-  totalLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
-  },
-  totalAmount: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: tokens.colors.light.primary,
-  },
-  timelineRow: {
+  contactRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginBottom: tokens.spacing.sm,
+    gap: 6,
+  },
+  contactText: {
+    flex: 1,
+    fontFamily: fontFamilies.body,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  quickActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  quickAction: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    borderRadius: tokens.radii.full,
+    borderWidth: 1,
+  },
+  quickActionText: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13,
+  },
+
+  // Items
+  itemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+  },
+  itemText: {
+    flex: 1,
+    gap: 3,
+  },
+  itemTitle: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 14,
+  },
+  itemMeta: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12,
+  },
+  itemPrice: {
+    fontFamily: fontFamilies.display,
+    fontSize: 16,
+    fontVariant: ["tabular-nums"],
+  },
+  totals: {
+    borderTopWidth: 1,
+    paddingTop: 12,
+    gap: 6,
+  },
+  moneyRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+  },
+  moneyLabel: {
+    fontFamily: fontFamilies.body,
+    fontSize: 13,
+  },
+  moneyValue: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13,
+    fontVariant: ["tabular-nums"],
+  },
+  moneyLabelStrong: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
+  },
+  moneyValueStrong: {
+    fontFamily: fontFamilies.display,
+    fontSize: 20,
+    fontVariant: ["tabular-nums"],
+  },
+
+  // Timeline
+  timelineRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  timelineRail: {
+    width: 14,
+    alignItems: "center",
   },
   timelineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: tokens.colors.light.primary,
-    marginTop: 5,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    marginTop: 3,
+  },
+  timelineLine: {
+    flex: 1,
+    width: 2,
+    marginTop: 2,
+    minHeight: 18,
+  },
+  timelineText: {
+    flex: 1,
+    gap: 2,
+    paddingBottom: 14,
   },
   timelineStatus: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
   },
-  timelineActor: {
+  timelineMeta: {
+    fontFamily: fontFamilies.body,
     fontSize: 12,
-    color: tokens.colors.light.contentSecondary,
-  },
-  timelineTime: {
-    fontSize: 11,
-    color: tokens.colors.light.contentMuted,
   },
   timelineNote: {
-    fontSize: 12,
-    fontStyle: "italic",
-    color: tokens.colors.light.contentMuted,
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
     marginTop: 2,
-  },
-  actionsContainer: {
-    marginTop: tokens.spacing.sm,
-    gap: tokens.spacing.sm,
-  },
-  actionsHeading: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    marginBottom: tokens.spacing.xs,
-  },
-  actionsButtons: {
-    gap: tokens.spacing.sm,
   },
 });
