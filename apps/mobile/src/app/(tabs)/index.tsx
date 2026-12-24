@@ -13,20 +13,27 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { defaultApiClient, queryKeys } from "@repo/api";
 import {
   Badge,
-  Button,
-  Card,
   EmptyState,
+  fontFamilies,
   hapticFeedback,
   NumericRoll,
   Skeleton,
   SparklineChart,
   t,
+  TibebBand,
   tokens,
 } from "@repo/ui";
 import { useCommandPaletteStore } from "../../features/command/commandStore";
+import { buildRevenueBars, formatMoney, formatTrend } from "../../features/dashboard/dashboardFormat";
 import { useNotificationStore } from "../../features/notifications/notificationStore";
 import { StorefrontPreviewModal } from "../../features/storefront/StorefrontPreviewModal";
 import { useAppTheme } from "../../features/theme/ThemeContext";
+
+// The treasury card is deep emerald in both day and night: it is the one dark,
+// gold-edged surface on the screen, so money always reads first.
+const hero = tokens.colors.dark;
+
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
 export default function DashboardScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
@@ -44,31 +51,30 @@ export default function DashboardScreen(): React.JSX.Element {
     queryFn: () => defaultApiClient.getInsightsOverview(),
   });
 
+  const topPadding = Math.max(insets.top, 16) + tokens.spacing.xs;
+
   if (isLoading) {
     return (
-      <View
-        style={[
-          styles.container,
-          { paddingTop: Math.max(insets.top, 16), backgroundColor: colors.bgCanvas },
-        ]}
-      >
-        <Skeleton height={140} borderRadius={tokens.radii.lg} />
-        <View style={{ height: tokens.spacing.md }} />
-        <Skeleton height={110} borderRadius={tokens.radii.md} />
-        <View style={{ height: tokens.spacing.md }} />
-        <Skeleton height={180} borderRadius={tokens.radii.md} />
+      <View style={[styles.container, { paddingTop: topPadding, backgroundColor: colors.bgCanvas }]}>
+        <Skeleton height={44} width="60%" borderRadius={tokens.radii.full} />
+        <Skeleton height={36} width="70%" borderRadius={tokens.radii.md} />
+        <Skeleton height={250} borderRadius={tokens.radii.sheet + 4} />
+        <View style={styles.kpiGrid}>
+          <View style={styles.kpiSkeleton}>
+            <Skeleton height={140} borderRadius={tokens.radii.xl} />
+          </View>
+          <View style={styles.kpiSkeleton}>
+            <Skeleton height={140} borderRadius={tokens.radii.xl} />
+          </View>
+        </View>
+        <Skeleton height={210} borderRadius={tokens.radii.sheet} />
       </View>
     );
   }
 
   if (isError || !kpis) {
     return (
-      <View
-        style={[
-          styles.container,
-          { paddingTop: Math.max(insets.top, 16), backgroundColor: colors.bgCanvas },
-        ]}
-      >
+      <View style={[styles.container, { paddingTop: topPadding, backgroundColor: colors.bgCanvas }]}>
         <EmptyState
           title={t("common.error")}
           description={error instanceof Error ? error.message : "Failed to load dashboard KPIs"}
@@ -79,328 +85,258 @@ export default function DashboardScreen(): React.JSX.Element {
     );
   }
 
+  const trend = formatTrend(kpis.revenueChangePercent);
+  const bars = buildRevenueBars(kpis.revenue7DaysSeries);
+  const todayLabel = new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
+  const goldEdge = isDark ? "rgba(212, 175, 106, 0.28)" : "rgba(142, 106, 40, 0.22)";
+
+  const iconButton = (
+    label: string,
+    icon: IconName,
+    onPress: () => void,
+    showDot = false,
+  ): React.JSX.Element => (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={4}
+      style={[styles.headerIconButton, { backgroundColor: colors.bgSurface, borderColor: goldEdge }]}
+    >
+      <Ionicons name={icon} size={18} color={colors.textPrimary} />
+      {showDot && <View style={[styles.notificationDot, { backgroundColor: colors.gold, borderColor: colors.bgSurface }]} />}
+    </TouchableOpacity>
+  );
+
+  const quickActions: { label: string; icon: IconName; a11y: string; onPress: () => void }[] = [
+    {
+      label: "Add product",
+      icon: "add",
+      a11y: "Add a product",
+      onPress: () => router.push("/products/create"),
+    },
+    {
+      label: "Buyer view",
+      icon: "eye-outline",
+      a11y: "Preview your storefront as a buyer",
+      onPress: () => setShowStorefrontPreview(true),
+    },
+    {
+      label: "Payouts",
+      icon: "wallet-outline",
+      a11y: "Open payouts",
+      onPress: () => router.push("/payouts"),
+    },
+    {
+      label: "Command",
+      icon: "search",
+      a11y: "Open the command palette",
+      onPress: () => useCommandPaletteStore.getState().open(),
+    },
+  ];
+
   return (
     <ScrollView
       contentContainerStyle={[
         styles.container,
-        {
-          paddingTop: Math.max(insets.top, 16),
-          paddingBottom: 110,
-          backgroundColor: colors.bgCanvas,
-        },
+        { paddingTop: topPadding, paddingBottom: 120, backgroundColor: colors.bgCanvas },
       ]}
+      style={{ backgroundColor: colors.bgCanvas }}
       showsVerticalScrollIndicator={false}
     >
-      {/* Halal Market Luxury Brand Header */}
-      <View style={styles.luxuryHeader}>
-        <View style={styles.headerBrandRow}>
-          <View style={styles.brandTitleBox}>
-            <View
-              style={[
-                styles.emblemBadge,
-                {
-                  backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : tokens.colors.light.goldSubtle,
-                  borderColor: tokens.colors.light.gold,
-                },
-              ]}
-            >
-              <Text style={styles.emblemText}>۞</Text>
-            </View>
-            <View>
-              <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>
-                HALAL MARKET
-              </Text>
-              <Text style={[styles.brandSubtitle, { color: colors.textSecondary }]}>
-                ADDIS ABABA · CERTIFIED PURE
-              </Text>
-            </View>
+      {/* Brand header */}
+      <View style={styles.headerRow}>
+        <View style={styles.brandBox}>
+          <View style={[styles.emblem, { borderColor: colors.gold, backgroundColor: colors.bgSurface }]}>
+            <Text style={[styles.emblemGlyph, { color: colors.gold }]}>{"\u06DE"}</Text>
           </View>
-
-          <View style={styles.headerActions}>
-            {/* Day / Night Theme Toggle */}
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={isDark ? "Switch to Day Mode" : "Switch to Night Mode"}
-              onPress={toggleTheme}
-              style={[
-                styles.themeTogglePill,
-                {
-                  backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : tokens.colors.light.bgRaised,
-                  borderColor: isDark ? tokens.colors.dark.gold : tokens.colors.light.borderSubtle,
-                },
-              ]}
-            >
-              <Ionicons
-                name={isDark ? "moon" : "sunny"}
-                size={14}
-                color={isDark ? tokens.colors.dark.gold : tokens.colors.light.contentPrimary}
-              />
-              <Text
-                style={[
-                  styles.themeToggleText,
-                  { color: isDark ? tokens.colors.dark.gold : tokens.colors.light.contentPrimary },
-                ]}
-              >
-                {isDark ? "Night" : "Day"}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Search Command Palette"
-              onPress={() => {
-                hapticFeedback.buttonPress();
-                useCommandPaletteStore.getState().open();
-              }}
-              style={[
-                styles.headerIconButton,
-                {
-                  backgroundColor: colors.bgRaised,
-                  borderColor: colors.borderSubtle,
-                },
-              ]}
-            >
-              <Ionicons name="search" size={17} color={colors.textPrimary} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Orders & Notifications"
-              onPress={() => {
-                hapticFeedback.buttonPress();
-                router.push("/orders");
-              }}
-              style={[
-                styles.headerIconButton,
-                {
-                  backgroundColor: colors.bgRaised,
-                  borderColor: colors.borderSubtle,
-                },
-              ]}
-            >
-              <Ionicons
-                name="notifications-outline"
-                size={17}
-                color={colors.textPrimary}
-              />
-              {unreadNotificationCount > 0 && (
-                <View style={styles.notificationDot} />
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Preview Storefront"
-              onPress={() => {
-                hapticFeedback.buttonPress();
-                setShowStorefrontPreview(true);
-              }}
-              style={[
-                styles.headerIconButton,
-                styles.headerStorefrontButton,
-                {
-                  backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : tokens.colors.light.goldSubtle,
-                  borderColor: tokens.colors.light.gold,
-                },
-              ]}
-            >
-              <Ionicons name="eye-outline" size={17} color={tokens.colors.light.gold} />
-            </TouchableOpacity>
-          </View>
+          <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>Halal Market</Text>
         </View>
-
-        {/* Ethiopian National Payment Switch Live Status Pill */}
-        <View
-          style={[
-            styles.marketStatusPill,
-            {
-              backgroundColor: isDark ? "rgba(63, 191, 143, 0.12)" : tokens.colors.light.accentSubtle,
-              borderColor: tokens.colors.light.accent,
+        <View style={styles.headerActions}>
+          {iconButton(isDark ? "Switch to day mode" : "Switch to night mode", isDark ? "sunny-outline" : "moon-outline", toggleTheme)}
+          {iconButton("Search command palette", "search", () => {
+            hapticFeedback.buttonPress();
+            useCommandPaletteStore.getState().open();
+          })}
+          {iconButton(
+            unreadNotificationCount > 0 ? `Orders and notifications, ${unreadNotificationCount} new` : "Orders and notifications",
+            "notifications-outline",
+            () => {
+              hapticFeedback.buttonPress();
+              router.push("/orders");
             },
-          ]}
-        >
-          <View style={styles.liveIndicatorDot} />
-          <Text style={styles.marketStatusText}>
-            Live in Addis Ababa · Telebirr, CBE Birr & M-Pesa Active
-          </Text>
+            unreadNotificationCount > 0,
+          )}
         </View>
       </View>
 
-      {/* Boutique Sovereign Treasury Hero Card */}
-      <Card
-        style={[
-          styles.treasuryHeroCard,
-          {
-            backgroundColor: isDark ? tokens.colors.dark.bgSurface : tokens.colors.light.surface,
-            borderColor: "rgba(194, 154, 78, 0.35)",
-          },
-        ]}
-      >
-        <View style={styles.treasuryTopRow}>
-          <View>
-            <Text style={styles.treasuryLabel}>TOTAL PORTFOLIO & REVENUE</Text>
-            <NumericRoll
-              value={kpis.revenueToday}
-              prefix={`${kpis.currency} `}
-              style={[
-                styles.treasuryValue,
-                { color: isDark ? tokens.colors.dark.textPrimary : tokens.colors.light.contentPrimary },
-              ]}
+      <TibebBand />
+
+      {/* Title */}
+      <View style={styles.titleBlock}>
+        <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>
+          {"ADDIS ABABA \u00B7 CERTIFIED PURE"}
+        </Text>
+        <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>{t("dashboard.title")}</Text>
+        <Text style={[styles.dateLine, { color: colors.textSecondary }]}>{todayLabel}</Text>
+      </View>
+
+      {/* Payment switch status */}
+      <View style={[styles.statusPill, { backgroundColor: colors.accentSubtle, borderColor: colors.accent }]}>
+        <View style={[styles.statusDot, { backgroundColor: colors.accent }]} />
+        <Text style={[styles.statusText, { color: colors.accent }]}>
+          {"Live in Addis Ababa \u00B7 Telebirr, CBE Birr & M-Pesa Active"}
+        </Text>
+      </View>
+
+      {/* Treasury hero */}
+      <View style={styles.heroCard}>
+        <View style={[styles.heroRing, styles.heroRingOuter]} />
+        <View style={[styles.heroRing, styles.heroRingInner]} />
+        <Text style={styles.heroLabel}>{t("dashboard.revenueToday").toUpperCase()}</Text>
+        <View style={styles.heroAmountRow}>
+          <Text style={styles.heroCurrency}>{kpis.currency}</Text>
+          <NumericRoll value={kpis.revenueToday} style={styles.heroValue} />
+        </View>
+        <View style={styles.heroTrendRow}>
+          <View style={[styles.trendPill, { backgroundColor: trend.isUp ? hero.accentSubtle : hero.criticalSubtle }]}>
+            <Ionicons
+              name={trend.isUp ? "trending-up" : "trending-down"}
+              size={13}
+              color={trend.isUp ? hero.accent : hero.critical}
             />
+            <Text style={[styles.trendText, { color: trend.isUp ? hero.accent : hero.critical }]}>{trend.text}</Text>
           </View>
-          <View style={styles.trendBadge}>
-            <Ionicons name="trending-up" size={14} color={tokens.colors.light.success} />
-            <Text style={styles.trendText}>+{kpis.revenueChangePercent}%</Text>
+          <Text style={styles.heroCompare}>vs {formatMoney(kpis.currency, kpis.revenueYesterday)} yesterday</Text>
+        </View>
+
+        <View style={styles.heroDivider} />
+
+        <View style={styles.heroStats}>
+          <View style={styles.heroStat}>
+            <Text style={styles.heroStatLabel}>Orders settled</Text>
+            <Text style={styles.heroStatValue}>
+              {kpis.ordersTodayCount}
+              <Text style={styles.heroStatUnit}> today</Text>
+            </Text>
+          </View>
+          <View style={styles.heroStat}>
+            <Text style={styles.heroStatLabel}>{t("dashboard.pendingPayouts")}</Text>
+            <Text style={styles.heroStatValue}>{formatMoney(kpis.currency, kpis.pendingPayoutAmount)}</Text>
           </View>
         </View>
 
-        <View style={styles.treasuryDivider} />
-
-        <View style={styles.treasuryBottomRow}>
-          <View style={styles.settlementStat}>
-            <Text style={styles.settlementStatLabel}>Orders Settled</Text>
-            <Text
-              style={[
-                styles.settlementStatValue,
-                { color: isDark ? tokens.colors.dark.textPrimary : tokens.colors.light.contentPrimary },
-              ]}
-            >
-              {kpis.ordersTodayCount} Today
-            </Text>
-          </View>
-          <View style={styles.settlementDividerVertical} />
-          <View style={styles.settlementStat}>
-            <Text style={styles.settlementStatLabel}>Pending Payout</Text>
-            <Text
-              style={[
-                styles.settlementStatValue,
-                { color: isDark ? tokens.colors.dark.textPrimary : tokens.colors.light.contentPrimary },
-              ]}
-            >
-              {kpis.currency} {kpis.pendingPayoutAmount.toLocaleString()}
-            </Text>
-          </View>
-          <View style={styles.settlementDividerVertical} />
-          <TouchableOpacity
-            style={styles.heroPayoutButton}
-            onPress={() => {
-              hapticFeedback.buttonPress();
-              router.push("/payouts");
-            }}
-          >
-            <Text style={styles.heroPayoutText}>Payout ➔</Text>
-          </TouchableOpacity>
-        </View>
-      </Card>
-
-      {/* Secondary KPI Grid */}
-      <View style={styles.kpiGrid}>
-        <View
-          style={[
-            styles.kpiCard,
-            {
-              backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
-            },
-          ]}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Open payouts"
+          activeOpacity={0.88}
+          style={styles.heroButton}
+          onPress={() => {
+            hapticFeedback.buttonPress();
+            router.push("/payouts");
+          }}
         >
+          <Text style={styles.heroButtonText}>Payouts</Text>
+          <Ionicons name="arrow-forward" size={16} color={hero.textInverse} />
+        </TouchableOpacity>
+      </View>
+
+      {/* KPI tiles */}
+      <View style={styles.kpiGrid}>
+        <View style={[styles.kpiCard, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
+          <View style={[styles.kpiIcon, { backgroundColor: colors.accentSubtle }]}>
+            <Ionicons name="bag-handle-outline" size={18} color={colors.accent} />
+          </View>
           <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{t("dashboard.ordersToday")}</Text>
-          <NumericRoll
-            value={kpis.ordersTodayCount}
-            style={[styles.kpiValue, { color: colors.textPrimary }]}
-          />
-          <Text style={[styles.kpiSubtext, { color: colors.textTertiary }]}>
+          <NumericRoll value={kpis.ordersTodayCount} style={[styles.kpiValue, { color: colors.textPrimary }]} />
+          <Text style={[styles.kpiNote, { color: colors.gold }]}>
             {kpis.ordersPendingAcceptanceCount} awaiting acceptance
           </Text>
         </View>
 
-        <View
-          style={[
-            styles.kpiCard,
-            {
-              backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
-            },
-          ]}
-        >
-          <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{t("dashboard.lowStock")}</Text>
-          <NumericRoll
-            value={kpis.lowStockItemsCount}
-            style={[styles.kpiValue, { color: colors.critical }]}
-          />
-          <Text style={[styles.kpiSubtext, { color: colors.textTertiary }]}>Needs re-order</Text>
-        </View>
-      </View>
-
-      {/* 7-Day Revenue Trend (Pre-aggregated Server Series) */}
-      <View
-        style={[
-          styles.chartCard,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
-          },
-        ]}
-      >
-        <Text style={[styles.chartTitle, { color: colors.textPrimary }]}>{t("dashboard.revenueTrend")}</Text>
-        <View style={styles.chartBars}>
-          {kpis.revenue7DaysSeries.map((point) => {
-            const maxRev = 200000;
-            const barHeight = Math.min(100, Math.max(12, (point.revenue / maxRev) * 100));
-            const isHighest = point.label === "Tue";
-            return (
-              <View key={point.date} style={styles.barColumn}>
-                <Text style={[styles.barValue, { color: colors.textTertiary }]}>
-                  {Math.round(point.revenue / 1000)}k
-                </Text>
-                <View
-                  style={[
-                    styles.barFill,
-                    {
-                      height: barHeight,
-                      backgroundColor: isHighest ? colors.gold : isDark ? "rgba(212, 175, 106, 0.25)" : colors.borderStrong,
-                    },
-                  ]}
-                />
-                <Text style={[styles.barLabel, { color: isHighest ? colors.gold : colors.textSecondary, fontWeight: isHighest ? "700" : "500" }]}>
-                  {point.label}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Insights 2.0: Inventory Depletion Forecast */}
-      {insights && (
-        <View
-          style={[
-            styles.insightsCard,
-            {
-              backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
-            },
-          ]}
-        >
-          <View style={styles.insightsHeader}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Ionicons name="sparkles" size={15} color={colors.gold} />
-              <Text style={[styles.insightsTitle, { color: colors.textPrimary }]}>Stock Runout Forecast</Text>
-            </View>
-            <Text style={[styles.insightsSubtitle, { color: colors.textSecondary }]}>
-              Predictive burn-rate analysis based on order velocity
-            </Text>
+        <View style={[styles.kpiCard, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
+          <View style={[styles.kpiIcon, { backgroundColor: colors.warningSubtle }]}>
+            <Ionicons name="cube-outline" size={18} color={colors.warning} />
           </View>
+          <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{t("dashboard.lowStock")}</Text>
+          <NumericRoll value={kpis.lowStockItemsCount} style={[styles.kpiValue, { color: colors.textPrimary }]} />
+          <Text style={[styles.kpiNote, { color: colors.warning }]}>Needs re-order</Text>
+        </View>
+      </View>
+
+      {/* 7-day revenue */}
+      <View style={[styles.sectionCard, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t("dashboard.revenueTrend")}</Text>
+          <Text style={[styles.sectionHint, { color: colors.textSecondary }]}>{kpis.currency} thousands</Text>
+        </View>
+        <View style={styles.chartBars}>
+          {bars.map((bar) => (
+            <View
+              key={bar.key}
+              style={styles.barColumn}
+              accessible
+              accessibilityLabel={`${bar.label}: ${bar.valueLabel}${bar.isPeak ? ", best day" : ""}${bar.isToday ? ", today" : ""}`}
+            >
+              <Text
+                style={[
+                  styles.barValue,
+                  { color: bar.isPeak ? colors.gold : colors.textSecondary },
+                  bar.isPeak ? styles.barTextStrong : null,
+                ]}
+              >
+                {bar.valueLabel}
+              </Text>
+              <View
+                style={[
+                  styles.barFill,
+                  {
+                    height: bar.height,
+                    backgroundColor: bar.isPeak ? colors.gold : bar.isToday ? colors.accentSubtle : colors.bgRaised,
+                    borderColor: bar.isToday && !bar.isPeak ? colors.accent : "transparent",
+                  },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.barLabel,
+                  { color: bar.isPeak ? colors.gold : bar.isToday ? colors.accent : colors.textSecondary },
+                  bar.isPeak || bar.isToday ? styles.barTextStrong : null,
+                ]}
+              >
+                {bar.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Stock runout forecast */}
+      {insights && (
+        <View style={[styles.sectionCard, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
+          <View style={styles.sectionTitleRow}>
+            <Ionicons name="sparkles" size={16} color={colors.gold} />
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Stock Runout Forecast</Text>
+          </View>
+          <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
+            Predictive burn-rate analysis based on order velocity
+          </Text>
 
           <View style={styles.forecastList}>
-            {insights.depletionForecasts.map((f) => (
-              <View key={f.productId} style={[styles.forecastRow, { borderBottomColor: colors.borderSubtle }]}>
+            {insights.depletionForecasts.map((f, index) => (
+              <View
+                key={f.productId}
+                style={[
+                  styles.forecastRow,
+                  index > 0 ? { borderTopColor: colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth } : null,
+                ]}
+              >
                 <View style={styles.forecastMeta}>
                   <Text style={[styles.forecastTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                     {f.title}
                   </Text>
                   <Text style={[styles.forecastSub, { color: colors.textSecondary }]}>
-                    Stock: {f.currentStock} · Velocity: ~{f.dailyVelocity}/day
+                    {"Stock: "}{f.currentStock}{" \u00B7 Velocity: ~"}{f.dailyVelocity}/day
                   </Text>
                 </View>
                 <Badge
@@ -411,13 +347,7 @@ export default function DashboardScreen(): React.JSX.Element {
                         ? `~${f.daysUntilStockout}d stock`
                         : "HEALTHY"
                   }
-                  variant={
-                    f.urgency === "critical"
-                      ? "critical"
-                      : f.urgency === "warning"
-                        ? "warning"
-                        : "success"
-                  }
+                  variant={f.urgency === "critical" ? "critical" : f.urgency === "warning" ? "warning" : "success"}
                   size="sm"
                 />
               </View>
@@ -426,74 +356,51 @@ export default function DashboardScreen(): React.JSX.Element {
         </View>
       )}
 
-      {/* Insights 2.0: Revenue Margin & Sparkline */}
+      {/* Net settlement margin */}
       {insights && (
-        <View
-          style={[
-            styles.marginCard,
-            {
-              backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
-            },
-          ]}
-        >
+        <View style={[styles.sectionCard, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
           <View style={styles.marginHeader}>
             <View>
-              <Text style={[styles.marginTitle, { color: colors.textSecondary }]}>Net Settlement Margin</Text>
-              <Text style={[styles.marginValue, { color: colors.textPrimary }]}>
+              <Text style={[styles.marginLabel, { color: colors.textSecondary }]}>Net Settlement Margin</Text>
+              <Text style={[styles.marginValue, { color: colors.accent }]}>
                 {insights.revenueMargin.marginPercent}%
               </Text>
             </View>
             <View style={styles.marginStats}>
-              <Text style={[styles.marginDetail, { color: colors.textSecondary }]}>
-                Gross: {insights.revenueMargin.currency} {insights.revenueMargin.grossRevenue.toLocaleString()}
+              <Text style={[styles.marginDetail, { color: colors.textPrimary }]}>
+                Gross: {formatMoney(insights.revenueMargin.currency, insights.revenueMargin.grossRevenue)}
               </Text>
-              <Text style={[styles.marginFee, { color: colors.textTertiary }]}>
-                Gateway Fees: -{insights.revenueMargin.currency} {insights.revenueMargin.estimatedFees.toLocaleString()}
+              <Text style={[styles.marginFee, { color: colors.textSecondary }]}>
+                Gateway fees: -{formatMoney(insights.revenueMargin.currency, insights.revenueMargin.estimatedFees)}
               </Text>
             </View>
           </View>
-          <View style={{ height: tokens.spacing.sm }} />
           <SparklineChart data={insights.sparklineData} height={64} />
         </View>
       )}
 
-      {/* Quick Ops Navigation */}
-      <View style={styles.actionsRow}>
-        <Button
-          title="+ Add Product"
-          onPress={() => {
-            hapticFeedback.buttonPress();
-            router.push("/products/create");
-          }}
-        />
-        <View style={{ width: tokens.spacing.sm }} />
-        <Button
-          title="✦ Buyer View"
-          variant="gold"
-          onPress={() => {
-            hapticFeedback.buttonPress();
-            setShowStorefrontPreview(true);
-          }}
-        />
-        <View style={{ width: tokens.spacing.sm }} />
-        <Button
-          title="Payouts"
-          variant="secondary"
-          onPress={() => {
-            hapticFeedback.buttonPress();
-            router.push("/payouts");
-          }}
-        />
-        <View style={{ width: tokens.spacing.sm }} />
-        <Button
-          title="⌘K"
-          variant="outline"
-          onPress={() => {
-            hapticFeedback.buttonPress();
-            useCommandPaletteStore.getState().open();
-          }}
-        />
+      {/* Quick actions */}
+      <View style={styles.actionsGrid}>
+        {quickActions.map((action) => (
+          <TouchableOpacity
+            key={action.label}
+            accessibilityRole="button"
+            accessibilityLabel={action.a11y}
+            activeOpacity={0.8}
+            style={[styles.actionTile, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}
+            onPress={() => {
+              hapticFeedback.buttonPress();
+              action.onPress();
+            }}
+          >
+            <View style={[styles.actionIcon, { borderColor: goldEdge }]}>
+              <Ionicons name={action.icon} size={18} color={colors.gold} />
+            </View>
+            <Text style={[styles.actionLabel, { color: colors.textPrimary }]} numberOfLines={1}>
+              {action.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       <StorefrontPreviewModal
@@ -506,317 +413,418 @@ export default function DashboardScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   container: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.md,
+    paddingHorizontal: 20,
+    gap: 18,
   },
-  luxuryHeader: {
-    marginBottom: tokens.spacing.xs,
-  },
-  headerBrandRow: {
+
+  // Header
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  brandTitleBox: {
+  brandBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: tokens.spacing.xs,
+    gap: 10,
+    flexShrink: 1,
   },
-  emblemBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+  emblem: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
   },
-  emblemText: {
-    fontSize: 16,
-    color: tokens.colors.light.gold,
-    fontWeight: "800",
+  emblemGlyph: {
+    fontSize: 21,
+    lineHeight: 26,
   },
   brandTitle: {
-    fontSize: 16,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  brandSubtitle: {
-    fontSize: 10,
-    fontWeight: "600",
-    letterSpacing: 0.5,
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 20,
+    letterSpacing: 0.1,
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: tokens.spacing.xs,
-  },
-  themeTogglePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: tokens.radii.full,
-    borderWidth: 1,
-    gap: 4,
-  },
-  themeToggleText: {
-    fontSize: 11,
-    fontWeight: "700",
+    gap: 8,
   },
   headerIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    position: "relative",
   },
-  headerStorefrontButton: {},
   notificationDot: {
     position: "absolute",
-    top: 6,
-    right: 6,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: tokens.colors.light.critical,
+    top: 8,
+    right: 9,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    borderWidth: 2,
   },
-  marketStatusPill: {
+
+  // Title
+  titleBlock: {
+    gap: 4,
+  },
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 10,
+    letterSpacing: 1.6,
+  },
+  screenTitle: {
+    fontFamily: fontFamilies.display,
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -0.6,
+  },
+  dateLine: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 13,
+  },
+  statusPill: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: tokens.radii.full,
     alignSelf: "flex-start",
-    marginTop: tokens.spacing.sm,
+    maxWidth: "100%",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: tokens.radii.full,
     borderWidth: 1,
+    marginTop: -6,
   },
-  liveIndicatorDot: {
+  statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: tokens.colors.light.accent,
-    marginRight: 6,
+    marginRight: 8,
   },
-  marketStatusText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: tokens.colors.light.accent,
-    letterSpacing: 0.2,
+  statusText: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 11.5,
+    flexShrink: 1,
   },
-  treasuryHeroCard: {
-    padding: tokens.spacing.md,
-    borderRadius: tokens.radii.lg,
+
+  // Treasury hero (always deep emerald)
+  heroCard: {
+    backgroundColor: hero.bgSurface,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: "rgba(212, 175, 106, 0.34)",
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 20,
+    overflow: "hidden",
+    gap: 14,
+  },
+  heroRing: {
+    position: "absolute",
     borderWidth: 1,
   },
-  treasuryTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
+  heroRingOuter: {
+    top: -64,
+    right: -64,
+    width: 184,
+    height: 184,
+    borderRadius: 92,
+    borderColor: "rgba(212, 175, 106, 0.14)",
   },
-  treasuryLabel: {
+  heroRingInner: {
+    top: -32,
+    right: -32,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    borderColor: "rgba(212, 175, 106, 0.10)",
+  },
+  heroLabel: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 11,
-    fontWeight: "700",
-    color: tokens.colors.light.gold,
-    letterSpacing: 0.8,
+    letterSpacing: 1.8,
+    color: hero.gold,
   },
-  treasuryValue: {
-    fontSize: 28,
-    fontWeight: "800",
-    marginTop: 4,
-    fontVariant: ["tabular-nums"],
+  heroAmountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 8,
+    marginTop: -4,
   },
-  trendBadge: {
+  heroCurrency: {
+    fontFamily: fontFamilies.display,
+    fontSize: 20,
+    color: hero.textSecondary,
+  },
+  heroValue: {
+    fontFamily: fontFamilies.display,
+    fontSize: 46,
+    lineHeight: 54,
+    letterSpacing: -1.4,
+    color: hero.textPrimary,
+    fontVariant: ["lining-nums", "tabular-nums"],
+  },
+  heroTrendRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    backgroundColor: tokens.colors.light.accentSubtle,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: -4,
+  },
+  trendPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: tokens.radii.full,
   },
   trendText: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 12,
-    fontWeight: "700",
-    color: tokens.colors.light.success,
   },
-  treasuryDivider: {
+  heroCompare: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12,
+    color: hero.textSecondary,
+  },
+  heroDivider: {
     height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    marginVertical: tokens.spacing.md,
+    backgroundColor: "rgba(212, 175, 106, 0.20)",
   },
-  treasuryBottomRow: {
+  heroStats: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
   },
-  settlementStat: {
+  heroStat: {
     flex: 1,
+    gap: 4,
   },
-  settlementStatLabel: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: tokens.colors.dark.textSecondary,
+  heroStatLabel: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 11.5,
+    color: hero.textSecondary,
   },
-  settlementStatValue: {
-    fontSize: 13,
-    fontWeight: "700",
-    marginTop: 2,
+  heroStatValue: {
+    fontFamily: fontFamilies.display,
+    fontSize: 21,
+    color: hero.textPrimary,
+    fontVariant: ["tabular-nums"],
   },
-  settlementDividerVertical: {
-    width: 1,
-    height: 24,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    marginHorizontal: tokens.spacing.xs,
+  heroStatUnit: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12,
+    color: hero.textSecondary,
   },
-  heroPayoutButton: {
-    backgroundColor: tokens.colors.light.gold,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 6,
-    borderRadius: tokens.radii.md,
+  heroButton: {
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: hero.gold,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
+    marginTop: 2,
   },
-  heroPayoutText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: tokens.colors.light.textInverse,
+  heroButtonText: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 15,
+    letterSpacing: 0.2,
+    color: hero.textInverse,
   },
+
+  // KPI tiles
   kpiGrid: {
     flexDirection: "row",
-    gap: tokens.spacing.md,
+    gap: 12,
+  },
+  kpiSkeleton: {
+    flex: 1,
   },
   kpiCard: {
     flex: 1,
-    minHeight: 100,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: tokens.spacing.md,
+    padding: 18,
+    gap: 8,
+  },
+  kpiIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
   },
   kpiLabel: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 12.5,
   },
   kpiValue: {
-    fontSize: 22,
-    fontWeight: "800",
-    marginTop: tokens.spacing.xs,
+    fontFamily: fontFamilies.display,
+    fontSize: 30,
+    lineHeight: 34,
+    letterSpacing: -0.4,
     fontVariant: ["tabular-nums"],
   },
-  kpiSubtext: {
+  kpiNote: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 12,
-    marginTop: tokens.spacing.xs,
   },
-  chartCard: {
-    padding: tokens.spacing.md,
-    borderRadius: 18,
+
+  // Section cards
+  sectionCard: {
+    borderRadius: 24,
     borderWidth: 1,
+    padding: 20,
+    gap: 12,
   },
-  chartTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    marginBottom: tokens.spacing.md,
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: 8,
   },
+  sectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  sectionTitle: {
+    fontFamily: fontFamilies.display,
+    fontSize: 19,
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  sectionHint: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 11.5,
+  },
+  sectionSubtitle: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: -6,
+  },
+
+  // Chart
   chartBars: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "flex-end",
-    height: 140,
-    paddingTop: tokens.spacing.sm,
+    justifyContent: "space-between",
+    height: 150,
+    gap: 6,
   },
   barColumn: {
-    alignItems: "center",
     flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 6,
   },
   barValue: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 10,
-    marginBottom: 4,
+    fontVariant: ["tabular-nums"],
   },
   barFill: {
-    width: 20,
-    borderRadius: tokens.radii.sm,
-  },
-  barLabel: {
-    fontSize: 12,
-    marginTop: tokens.spacing.xs,
-  },
-  actionsRow: {
-    flexDirection: "row",
-    marginTop: tokens.spacing.md,
-  },
-  insightsCard: {
-    padding: tokens.spacing.md,
-    borderRadius: 18,
+    width: "100%",
+    maxWidth: 30,
+    borderRadius: 8,
     borderWidth: 1,
   },
-  insightsHeader: {
-    marginBottom: tokens.spacing.sm,
+  barLabel: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 11,
   },
-  insightsTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: 0.3,
+  barTextStrong: {
+    fontFamily: fontFamilies.bodyBold,
   },
-  insightsSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
+
+  // Forecast
   forecastList: {
-    gap: tokens.spacing.xs,
+    marginTop: 2,
   },
   forecastRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: tokens.spacing.xs,
-    borderBottomWidth: 1,
+    paddingVertical: 11,
   },
   forecastMeta: {
     flex: 1,
     marginRight: tokens.spacing.sm,
+    gap: 2,
   },
   forecastTitle: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13.5,
   },
   forecastSub: {
-    fontSize: 11,
-    marginTop: 1,
+    fontFamily: fontFamilies.body,
+    fontSize: 11.5,
   },
-  marginCard: {
-    padding: tokens.spacing.md,
-    borderRadius: 18,
-    borderWidth: 1,
-  },
+
+  // Margin
   marginHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    gap: 12,
   },
-  marginTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: tokens.colors.light.contentSecondary,
+  marginLabel: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 12.5,
   },
   marginValue: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: tokens.colors.light.accent,
+    fontFamily: fontFamilies.display,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.4,
     fontVariant: ["tabular-nums"],
     marginTop: 2,
   },
   marginStats: {
     alignItems: "flex-end",
+    gap: 3,
+    flexShrink: 1,
   },
   marginDetail: {
-    fontSize: 11,
-    color: tokens.colors.light.contentPrimary,
-    fontWeight: "500",
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 11.5,
   },
   marginFee: {
+    fontFamily: fontFamilies.body,
+    fontSize: 11.5,
+  },
+
+  // Quick actions
+  actionsGrid: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  actionTile: {
+    flex: 1,
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionLabel: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 11,
-    color: tokens.colors.light.contentSecondary,
-    marginTop: 2,
   },
 });
