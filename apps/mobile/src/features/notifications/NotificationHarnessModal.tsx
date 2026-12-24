@@ -1,16 +1,32 @@
 import React, { useState } from "react";
 import { router } from "expo-router";
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Button, Card, tokens } from "@repo/ui";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Button, fontFamilies, tokens } from "@repo/ui";
 import { useAuthStore } from "../auth/authCoordinator";
+import { useAppTheme } from "../theme/ThemeContext";
 import { parseAndValidateDeepLink } from "./deepLinks";
 import { simulateIncomingNewOrder } from "./notificationManager";
 import { useNotificationStore } from "./notificationStore";
 
-export function NotificationHarnessModal(): React.JSX.Element {
+declare const __DEV__: boolean | undefined;
+
+/** The floating test button belongs to development builds only, never to a seller's phone. */
+export function showDevHarness(isDev: boolean | undefined): boolean {
+  return isDev === true;
+}
+
+const isDevBuild = typeof __DEV__ !== "undefined" ? __DEV__ : undefined;
+
+export function NotificationHarnessModal({ isDev = isDevBuild }: { isDev?: boolean | undefined } = {}): React.JSX.Element | null {
   const [isOpen, setIsOpen] = useState(false);
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const clearAll = useNotificationStore((s) => s.clearAll);
+  const { colors } = useAppTheme();
+
+  if (!showDevHarness(isDev)) {
+    return null;
+  }
 
   const handleSimulateForegroundOrder = async () => {
     await simulateIncomingNewOrder({
@@ -23,8 +39,7 @@ export function NotificationHarnessModal(): React.JSX.Element {
   };
 
   const handleSimulateAcceptAction = () => {
-    const rawLink = "seller://orders/ord_1?action=accept";
-    const parsed = parseAndValidateDeepLink(rawLink);
+    const parsed = parseAndValidateDeepLink("seller://orders/ord_1?action=accept");
     setIsOpen(false);
     if (parsed.valid && parsed.targetRoute) {
       router.push(parsed.targetRoute as unknown as Parameters<typeof router.push>[0]);
@@ -32,21 +47,19 @@ export function NotificationHarnessModal(): React.JSX.Element {
   };
 
   const handleSimulateInvalidOrder = () => {
-    const rawLink = "seller://orders/invalid_deleted_order_999";
-    const parsed = parseAndValidateDeepLink(rawLink);
+    const parsed = parseAndValidateDeepLink("seller://orders/invalid_deleted_order_999");
     setIsOpen(false);
     if (parsed.valid && parsed.targetRoute) {
       router.push(parsed.targetRoute as unknown as Parameters<typeof router.push>[0]);
     }
   };
 
-  const handleSimulateColdStartWithAction = async () => {
-    // 1. Reset auth hydration to simulate cold start
-    const rawLink = "seller://orders/ord_2?action=accept";
-    useAuthStore.setState({ isHydrated: false, pendingDeepLink: rawLink });
+  const handleSimulateColdStartWithAction = () => {
+    // Pretend the app was just opened from a notification: auth is not ready yet.
+    useAuthStore.setState({ isHydrated: false, pendingDeepLink: "seller://orders/ord_2?action=accept" });
     setIsOpen(false);
 
-    // 2. Simulate 200ms auth hydration delay
+    // Auth finishes a moment later and the waiting link is opened.
     setTimeout(() => {
       useAuthStore.getState().setHydrated("vdr_primary_store");
       useAuthStore.getState().resolvePendingDeepLink((route) => {
@@ -57,66 +70,51 @@ export function NotificationHarnessModal(): React.JSX.Element {
 
   return (
     <>
-      <TouchableOpacity
+      <Pressable
         onPress={() => setIsOpen(true)}
-        style={styles.floatingTrigger}
+        style={[styles.trigger, { backgroundColor: colors.bgRaised, borderColor: colors.borderStrong }]}
         accessibilityRole="button"
-        accessibilityLabel="Push Notification Dev Harness"
+        accessibilityLabel="Notification tests, development only"
       >
-        <Text style={styles.triggerText}>⚡ Push Test</Text>
-        {unreadCount > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{unreadCount}</Text>
+        <Ionicons name="flask-outline" size={14} color={colors.gold} />
+        <Text style={[styles.triggerText, { color: colors.textPrimary }]}>DEV</Text>
+        {unreadCount > 0 ? (
+          <View style={[styles.count, { backgroundColor: colors.critical }]}>
+            <Text style={[styles.countText, { color: colors.textInverse }]}>{unreadCount}</Text>
           </View>
-        )}
-      </TouchableOpacity>
+        ) : null}
+      </Pressable>
 
-      <Modal
-        visible={isOpen}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setIsOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Card style={styles.modalContent}>
+      <Modal visible={isOpen} animationType="slide" transparent onRequestClose={() => setIsOpen(false)}>
+        <View style={[styles.backdrop, { backgroundColor: colors.bgOverlay }]}>
+          <View style={[styles.sheet, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
             <View style={styles.headerRow}>
-              <Text style={styles.modalTitle}>Push Notification Harness</Text>
-              <TouchableOpacity onPress={() => setIsOpen(false)}>
-                <Text style={styles.closeBtn}>✕</Text>
-              </TouchableOpacity>
+              <View style={styles.headerText}>
+                <Text style={[styles.eyebrow, { color: colors.gold }]}>DEVELOPMENT ONLY</Text>
+                <Text style={[styles.title, { color: colors.textPrimary }]}>Notification tests</Text>
+              </View>
+              <Pressable
+                onPress={() => setIsOpen(false)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                style={[styles.closeBtn, { backgroundColor: colors.bgRaised }]}
+              >
+                <Ionicons name="close" size={18} color={colors.textPrimary} />
+              </Pressable>
             </View>
-
-            <Text style={styles.subtitle}>
-              Test foreground banner, action categories, cold-start hydration and empty states.
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+              Sample alerts and links for checking how the app reacts. Not shown in builds for sellers.
             </Text>
 
-            <View style={styles.buttonStack}>
-              <Button
-                title="1. Trigger New Order (Foreground)"
-                onPress={handleSimulateForegroundOrder}
-              />
-              <Button
-                title="2. Trigger ACCEPT_ORDER Action"
-                variant="secondary"
-                onPress={handleSimulateAcceptAction}
-              />
-              <Button
-                title="3. Test Invalid ID (Empty State)"
-                variant="outline"
-                onPress={handleSimulateInvalidOrder}
-              />
-              <Button
-                title="4. Test Cold Start Deep Link"
-                variant="secondary"
-                onPress={handleSimulateColdStartWithAction}
-              />
-              <Button
-                title="Clear All Notifications"
-                variant="danger"
-                onPress={clearAll}
-              />
+            <View style={styles.buttons}>
+              <Button title="Show a new-order alert" variant="gold" onPress={handleSimulateForegroundOrder} />
+              <Button title="Open an order from its Accept button" variant="secondary" onPress={handleSimulateAcceptAction} />
+              <Button title="Open a link to a deleted order" variant="outline" onPress={handleSimulateInvalidOrder} />
+              <Button title="Open a link while the app is starting" variant="outline" onPress={handleSimulateColdStartWithAction} />
+              <Button title="Clear all alerts" variant="danger" onPress={clearAll} />
             </View>
-          </Card>
+          </View>
         </View>
       </Modal>
     </>
@@ -124,73 +122,80 @@ export function NotificationHarnessModal(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  floatingTrigger: {
+  trigger: {
     position: "absolute",
-    bottom: 75,
+    bottom: 120,
     right: 16,
-    backgroundColor: tokens.colors.light.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: tokens.radii.full,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: tokens.radii.full,
+    borderWidth: 1,
     zIndex: 9999,
-    shadowColor: tokens.elevation.light.card.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
   },
   triggerText: {
-    color: tokens.colors.light.textInverse,
-    fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1,
   },
-  badge: {
-    backgroundColor: tokens.colors.light.danger,
-    borderRadius: 10,
+  count: {
     minWidth: 18,
     height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 4,
   },
-  badgeText: {
-    color: tokens.colors.light.textInverse,
+  countText: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 10,
-    fontWeight: "800",
   },
-  modalBackdrop: {
+  backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "flex-end",
   },
-  modalContent: {
-    margin: tokens.spacing.md,
-    gap: tokens.spacing.sm,
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    padding: 22,
+    paddingBottom: 34,
+    gap: 12,
   },
   headerRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
   },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
+  headerText: {
+    gap: 2,
+  },
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+  },
+  title: {
+    fontFamily: fontFamilies.display,
+    fontSize: 22,
   },
   closeBtn: {
-    fontSize: 18,
-    color: tokens.colors.light.contentMuted,
-    padding: tokens.spacing.xs,
+    width: 36,
+    height: 36,
+    borderRadius: tokens.radii.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
   subtitle: {
-    fontSize: 12,
-    color: tokens.colors.light.contentSecondary,
-    marginBottom: tokens.spacing.xs,
+    fontFamily: fontFamilies.body,
+    fontSize: 13,
+    lineHeight: 19,
   },
-  buttonStack: {
-    gap: tokens.spacing.xs,
+  buttons: {
+    gap: 10,
+    marginTop: 4,
   },
 });

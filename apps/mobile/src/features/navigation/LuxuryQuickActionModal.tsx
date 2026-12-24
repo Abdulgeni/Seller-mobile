@@ -1,23 +1,35 @@
 import React from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { fontFamilies, hapticFeedback, tokens } from "@repo/ui";
 import { useCommandPaletteStore } from "../command/commandStore";
+import { useSettingsStore } from "../settings/settingsStore";
 import { useAppTheme } from "../theme/ThemeContext";
+
+type IconName = keyof typeof Ionicons.glyphMap;
 
 export interface LuxuryQuickActionModalProps {
   visible: boolean;
   onClose: () => void;
   onOpenStorefront: () => void;
 }
+
+export interface QuickAction {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: IconName;
+}
+
+/** What the gold + button offers. Each entry goes somewhere real in the app. */
+export const QUICK_ACTIONS: readonly QuickAction[] = [
+  { id: "add_product", title: "Add a product", subtitle: "Photos, price, sizes and colours", icon: "add-circle-outline" },
+  { id: "search", title: "Search", subtitle: "Any order, product or screen", icon: "search-outline" },
+  { id: "storefront", title: "Preview your store", subtitle: "See your shop the way buyers do", icon: "eye-outline" },
+  { id: "payouts", title: "Payouts", subtitle: "Money waiting to be paid out", icon: "wallet-outline" },
+  { id: "settings", title: "Settings", subtitle: "Day and night, vibration, cached data", icon: "settings-outline" },
+];
 
 export function LuxuryQuickActionModal({
   visible,
@@ -26,135 +38,72 @@ export function LuxuryQuickActionModal({
 }: LuxuryQuickActionModalProps): React.JSX.Element {
   const { isDark, colors } = useAppTheme();
   const openCommandPalette = useCommandPaletteStore((s) => s.open);
+  const openSettings = useSettingsStore((s) => s.openSettings);
 
-  const handleAction = (callback: () => void) => {
-    hapticFeedback.buttonPress();
-    onClose();
-    setTimeout(callback, 150);
+  const run: Record<string, () => void> = {
+    add_product: () => router.push("/products/create"),
+    search: () => openCommandPalette(),
+    storefront: () => onOpenStorefront(),
+    payouts: () => router.push("/payouts"),
+    settings: () => openSettings(),
   };
 
-  const actions = [
-    {
-      id: "add_product",
-      title: "Add Halal Product (AI Studio)",
-      subtitle: "Capture with Carrara Marble & Velvet backdrops",
-      icon: "camera" as const,
-      color: colors.accent,
-      badge: "AI 2.0",
-      action: () => router.push("/products/create"),
-    },
-    {
-      id: "collect_payment",
-      title: "Telebirr & CBE Payment Terminal",
-      subtitle: "Instant settlement via National Payment Switch",
-      icon: "card" as const,
-      color: colors.gold,
-      badge: "ETB Birr",
-      action: () => router.push("/orders/ord_1"),
-    },
-    {
-      id: "command_k",
-      title: "Universal Command Palette (⌘K)",
-      subtitle: "Instant search across items, orders and ops",
-      icon: "search" as const,
-      color: colors.accent,
-      badge: "⌘K",
-      action: () => openCommandPalette(),
-    },
-    {
-      id: "buyer_storefront",
-      title: "Live Customer Storefront View",
-      subtitle: "Preview Halal Market customer perspective",
-      icon: "eye" as const,
-      color: colors.gold,
-      badge: "Live View",
-      action: () => onOpenStorefront(),
-    },
-    {
-      id: "payout_vault",
-      title: "Financial Vault & Settlements",
-      subtitle: "Biometric balance and batch payouts",
-      icon: "shield-checkmark" as const,
-      color: colors.gold,
-      badge: "Biometric",
-      action: () => router.push("/payouts"),
-    },
-  ];
+  const handleAction = (id: string) => {
+    void hapticFeedback.buttonPress();
+    onClose();
+    // Let the sheet start closing before the next screen or sheet opens.
+    setTimeout(() => run[id]?.(), 150);
+  };
+
+  const goldEdge = isDark ? "rgba(212, 175, 106, 0.24)" : "rgba(142, 106, 40, 0.18)";
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
+      <Pressable style={[styles.overlay, { backgroundColor: colors.bgOverlay }]} onPress={onClose}>
         <Pressable
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-            },
-          ]}
+          style={[styles.sheet, { backgroundColor: colors.bgSurface, borderColor: goldEdge }]}
           onPress={(e) => e.stopPropagation()}
         >
-          {/* Header handle */}
           <View style={styles.handleContainer}>
             <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
           </View>
 
           <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              <View style={[styles.emblemBadge, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
-                <Ionicons name="sparkles" size={14} color={colors.gold} />
-              </View>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>Halal Market Quick Actions</Text>
-            </View>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Instant operations for Halal Market Flagship
-            </Text>
+            <Text style={[styles.eyebrow, { color: colors.gold }]}>{"\u06DE"} HALAL MARKET</Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>Quick actions</Text>
           </View>
 
           <View style={styles.actionList}>
-            {actions.map((item) => (
-              <TouchableOpacity
+            {QUICK_ACTIONS.map((item) => (
+              <Pressable
                 key={item.id}
-                style={[
-                  styles.actionCard,
-                  {
-                    backgroundColor: colors.bgRaised,
-                    borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.15)",
-                  },
+                onPress={() => handleAction(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.title}. ${item.subtitle}`}
+                style={({ pressed }) => [
+                  styles.actionRow,
+                  { backgroundColor: pressed ? colors.bgRaised : "transparent" },
                 ]}
-                activeOpacity={0.7}
-                onPress={() => handleAction(item.action)}
               >
-                <View style={[styles.iconBox, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "rgba(194, 154, 78, 0.12)" }]}>
-                  <Ionicons name={item.icon} size={22} color={item.color} />
+                <View style={[styles.iconBox, { backgroundColor: colors.goldSubtle }]}>
+                  <Ionicons name={item.icon} size={21} color={colors.gold} />
                 </View>
                 <View style={styles.actionContent}>
-                  <View style={styles.actionTopRow}>
-                    <Text style={[styles.actionTitle, { color: colors.textPrimary }]}>{item.title}</Text>
-                    <View style={[styles.actionBadge, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
-                      <Text style={[styles.actionBadgeText, { color: item.color }]}>
-                        {item.badge}
-                      </Text>
-                    </View>
-                  </View>
+                  <Text style={[styles.actionTitle, { color: colors.textPrimary }]}>{item.title}</Text>
                   <Text style={[styles.actionSubtitle, { color: colors.textSecondary }]}>{item.subtitle}</Text>
                 </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={colors.gold}
-                />
-              </TouchableOpacity>
+                <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              </Pressable>
             ))}
           </View>
 
-          <TouchableOpacity
+          <Pressable
             style={[styles.dismissButton, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}
-            activeOpacity={0.8}
             onPress={onClose}
+            accessibilityRole="button"
           >
             <Text style={[styles.dismissText, { color: colors.textPrimary }]}>Close</Text>
-          </TouchableOpacity>
+          </Pressable>
         </Pressable>
       </Pressable>
     </Modal>
@@ -164,101 +113,78 @@ export function LuxuryQuickActionModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(6, 26, 20, 0.6)",
     justifyContent: "flex-end",
   },
   sheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    borderWidth: 1.5,
-    paddingHorizontal: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xl,
-    paddingTop: tokens.spacing.sm,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingHorizontal: 16,
+    paddingBottom: 28,
+    paddingTop: 6,
   },
   handleContainer: {
     alignItems: "center",
-    paddingVertical: tokens.spacing.xs,
+    paddingVertical: 6,
   },
   handle: {
     width: 44,
     height: 4,
     borderRadius: 2,
-    opacity: 0.6,
   },
   header: {
-    marginVertical: tokens.spacing.md,
+    paddingHorizontal: 8,
+    marginTop: 8,
+    marginBottom: 12,
   },
-  headerTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: tokens.spacing.xs + 2,
-  },
-  emblemBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.6,
   },
   title: {
-    fontFamily: fontFamilies.display,
-    fontSize: 20,
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    fontFamily: fontFamilies.body,
-    fontSize: 12.5,
-    marginTop: 3,
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 24,
+    letterSpacing: -0.4,
+    marginTop: 2,
   },
   actionList: {
-    gap: tokens.spacing.sm,
-    marginBottom: tokens.spacing.lg,
+    gap: 2,
+    marginBottom: 16,
   },
-  actionCard: {
+  actionRow: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 14,
+    minHeight: 60,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     borderRadius: 16,
-    padding: tokens.spacing.md,
-    borderWidth: 1,
   },
   iconBox: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: tokens.spacing.md,
   },
   actionContent: {
     flex: 1,
-  },
-  actionTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 2,
+    gap: 2,
   },
   actionTitle: {
     fontFamily: fontFamilies.bodyBold,
-    fontSize: 14,
-  },
-  actionBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  actionBadgeText: {
-    fontFamily: fontFamilies.bodyBold,
-    fontSize: 10,
-    letterSpacing: 0.4,
+    fontSize: 15,
   },
   actionSubtitle: {
     fontFamily: fontFamilies.body,
-    fontSize: 12,
+    fontSize: 12.5,
   },
   dismissButton: {
     borderRadius: tokens.radii.full,
-    paddingVertical: tokens.spacing.md,
+    minHeight: 48,
+    justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
   },

@@ -1,217 +1,169 @@
 import React, { useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { Badge, Button, Card, hapticFeedback, tokens } from "@repo/ui";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Button, fontFamilies, hapticFeedback, tokens, UiSchemeProvider } from "@repo/ui";
 import { useSettingsStore } from "../settings/settingsStore";
 
-interface OnboardingStep {
-  stepNumber: number;
-  badge: string;
-  symbol: string;
+type IconName = keyof typeof Ionicons.glyphMap;
+
+export interface OnboardingStep {
+  icon: IconName;
+  eyebrow: string;
   title: string;
-  subtitle: string;
-  description: string;
-  highlights: string[];
+  body: string;
+  points: string[];
 }
 
-const STEPS: OnboardingStep[] = [
+// Every line here describes something the app does today.
+export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   {
-    stepNumber: 1,
-    badge: "CRAFT & SPEED",
-    symbol: "۞",
-    title: "AI Studio & Halal Artisan Catalogue",
-    subtitle: "100% Certified Halal meats, organic essentials & modest fashion",
-    description:
-      "Capture high-resolution product photos with automated sub-200KB compression. Retouch in AI Studio with studio, marble, and velvet backdrops, rendered in FlashList at 60 FPS.",
-    highlights: [
-      "Curated Ethiopian artisan collection with high-res matched photography",
-      "3 AI-powered studio backdrops with instant compare toggle",
-      "Dynamic variant matrix generation & bulk batch operations",
+    icon: "pricetags-outline",
+    eyebrow: "YOUR CATALOGUE",
+    title: "Add a piece in a minute",
+    body: "Take photos or pick them from your library, set the price and stock, then add sizes and colours.",
+    points: [
+      "Photos are made smaller than 200 KB before they upload",
+      "Sizes and colours become variants in one tap",
+      "Your draft is saved while you type",
     ],
   },
   {
-    stepNumber: 2,
-    badge: "RESILIENCE & PAYMENTS",
-    symbol: "⚡",
-    title: "Offline Sync & Telebirr, CBE, M-Pesa",
-    subtitle: "Complete Ethiopian digital payment integration",
-    description:
-      "All inventory updates and order transitions queue offline with UUID v4 idempotency keys and settle in the background. Full support for Telebirr, CBE Birr, and M-Pesa.",
-    highlights: [
-      "Integrated Telebirr, CBE Birr & Safaricom M-Pesa Ethiopia flows",
-      "Official transaction receipts with verified provider reference hashes",
-      "Persistent FIFO mutation pipeline with ambient sync filament",
+    icon: "receipt-outline",
+    eyebrow: "ORDERS",
+    title: "Every order, step by step",
+    body: "Accept, pack and ship from the order page. Each step is added to the order's timeline.",
+    points: [
+      "See what the buyer paid, item by item",
+      "Cancelling always asks you to confirm",
+      "Changes made without signal are sent when you are back online",
     ],
   },
   {
-    stepNumber: 3,
-    badge: "COMMAND & CARE",
-    symbol: "⌘",
-    title: "Global ⌘K & Customer Inquiries",
-    subtitle: "Complete control at your fingertips",
-    description:
-      "Navigate orders, products, and ops instantly via the Command Palette. Resolve buyer questions directly within the order timeline and export official packing slips.",
-    highlights: [
-      "Instant fuzzy search across products, orders, and actions",
-      "Order-linked customer messaging with canned replies",
-      "Official dispatch packing slips with one-tap native share",
+    icon: "search-outline",
+    eyebrow: "FIND ANYTHING",
+    title: "Search from anywhere",
+    body: "Tap the gold + in the dock, then Search, to jump to any order, product or screen.",
+    points: [
+      "Search by order number, customer or product name",
+      "Settings has day and night, vibration and this tour",
     ],
   },
 ];
 
+// The welcome tour is a brand moment, so it always uses the Emerald night palette.
+const c = tokens.colors.dark;
+
 export function OnboardingModal(): React.JSX.Element | null {
   const { isOnboardingOpen, completeOnboarding } = useSettingsStore();
-  const [currentStepIdx, setCurrentStepIdx] = useState(0);
-  const [notificationsPrimed, setNotificationsPrimed] = useState(true);
-  const [cameraPrimed, setCameraPrimed] = useState(true);
+  const [index, setIndex] = useState(0);
 
   if (!isOnboardingOpen) {
     return null;
   }
 
-  const step: OnboardingStep = STEPS[currentStepIdx] ?? (STEPS[0] as OnboardingStep);
-  const isLastStep = currentStepIdx === STEPS.length - 1;
+  const step = ONBOARDING_STEPS[index] ?? ONBOARDING_STEPS[0]!;
+  const isLast = index === ONBOARDING_STEPS.length - 1;
 
-  const handleNext = () => {
-    hapticFeedback.selection();
-    if (isLastStep) {
-      completeOnboarding();
-      hapticFeedback.success();
-    } else {
-      setCurrentStepIdx((prev) => prev + 1);
-    }
-  };
-
-  const handleSkip = () => {
-    hapticFeedback.selection();
+  const finish = () => {
+    setIndex(0);
     completeOnboarding();
   };
 
-  return (
-    <Modal visible={isOnboardingOpen} animationType="slide">
-      <View style={styles.container}>
-        {/* Top Header */}
-        <View style={styles.headerBar}>
-          <Text style={styles.headerBrand}>۞ HALAL MARKET · WELCOME TOUR</Text>
-          <Pressable onPress={handleSkip} style={styles.skipBtn}>
-            <Text style={styles.skipText}>Skip</Text>
-          </Pressable>
-        </View>
+  const handleNext = () => {
+    void hapticFeedback.selection();
+    if (isLast) {
+      void hapticFeedback.success();
+      finish();
+    } else {
+      setIndex((i) => i + 1);
+    }
+  };
 
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          {/* Progress Indicators */}
+  return (
+    <Modal visible={isOnboardingOpen} animationType="slide" onRequestClose={finish}>
+      <UiSchemeProvider scheme="dark">
+        <View style={[styles.container, { backgroundColor: c.bgCanvas }]}>
+          <View style={styles.topBar}>
+            <Text style={[styles.brand, { color: c.gold }]}>{"\u06DE"} HALAL MARKET</Text>
+            <Pressable
+              onPress={() => {
+                void hapticFeedback.selection();
+                finish();
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Skip the tour"
+            >
+              <Text style={[styles.skip, { color: c.textSecondary }]}>Skip</Text>
+            </Pressable>
+          </View>
+
           <View style={styles.progressRow}>
-            {STEPS.map((s, idx) => (
+            {ONBOARDING_STEPS.map((s, i) => (
               <View
-                key={s.stepNumber}
+                key={s.eyebrow}
                 style={[
-                  styles.progressDot,
-                  idx === currentStepIdx && styles.progressDotActive,
-                  idx < currentStepIdx && styles.progressDotDone,
+                  styles.progressBar,
+                  { backgroundColor: i <= index ? c.gold : c.borderStrong },
                 ]}
               />
             ))}
           </View>
 
-          {/* Step Hero Visual */}
-          <View style={styles.heroBox}>
-            <View style={styles.emblemBadge}>
-              <Text style={styles.emblemText}>{step.symbol}</Text>
+          <ScrollView contentContainerStyle={styles.content}>
+            <View style={styles.emblemWrap}>
+              <View style={[styles.emblemRing, { borderColor: "rgba(212, 175, 106, 0.22)" }]}>
+                <View style={[styles.emblem, { backgroundColor: c.goldSubtle, borderColor: c.gold }]}>
+                  <Ionicons name={step.icon} size={34} color={c.gold} />
+                </View>
+              </View>
             </View>
-            <Badge label={step.badge} variant="warning" size="sm" />
-          </View>
 
-          {/* Step Content */}
-          <Card style={styles.stepCard}>
-            <Text style={styles.stepTitle}>{step.title}</Text>
-            <Text style={styles.stepSubtitle}>{step.subtitle}</Text>
-            <Text style={styles.stepDescription}>{step.description}</Text>
+            <Text style={[styles.eyebrow, { color: c.gold }]}>
+              {step.eyebrow} {"\u00B7"} {index + 1} OF {ONBOARDING_STEPS.length}
+            </Text>
+            <Text style={[styles.title, { color: c.textPrimary }]}>{step.title}</Text>
+            <Text style={[styles.body, { color: c.textSecondary }]}>{step.body}</Text>
 
-            <View style={styles.divider} />
-
-            <Text style={styles.highlightsHeader}>SIGNATURE CAPABILITIES</Text>
-            <View style={styles.highlightsList}>
-              {step.highlights.map((hl) => (
-                <View key={hl} style={styles.highlightRow}>
-                  <Text style={styles.checkIcon}>✓</Text>
-                  <Text style={styles.highlightText}>{hl}</Text>
+            <View style={[styles.pointsCard, { backgroundColor: c.bgSurface, borderColor: "rgba(212, 175, 106, 0.18)" }]}>
+              {step.points.map((point) => (
+                <View key={point} style={styles.pointRow}>
+                  <Ionicons name="checkmark-circle" size={18} color={c.accent} />
+                  <Text style={[styles.pointText, { color: c.textPrimary }]}>{point}</Text>
                 </View>
               ))}
             </View>
-          </Card>
 
-          {/* Contextual Permission Priming on Final Step */}
-          {isLastStep && (
-            <Card style={styles.primingCard}>
-              <Text style={styles.primingHeader}>PERMISSION PRIMING</Text>
-              <Text style={styles.primingNotice}>
-                Atelier only requests permissions that directly power your merchant experience:
-              </Text>
-
-              <Pressable
-                style={styles.primeOption}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setNotificationsPrimed(!notificationsPrimed);
-                }}
-              >
-                <Text style={styles.primeCheck}>
-                  {notificationsPrimed ? "☑" : "☐"}
+            {isLast ? (
+              <View style={[styles.permission, { backgroundColor: c.bgRaised }]}>
+                <Ionicons name="lock-closed-outline" size={16} color={c.textSecondary} />
+                <Text style={[styles.permissionText, { color: c.textSecondary }]}>
+                  Halal Market asks to send notifications so new orders reach you, and asks for the camera only
+                  when you take a product photo. You can change both in your phone's settings.
                 </Text>
-                <View style={styles.primeTextGroup}>
-                  <Text style={styles.primeTitle}>Live Order Notifications</Text>
-                  <Text style={styles.primeSub}>
-                    Receive instant alerts when buyers place high-value orders
-                  </Text>
-                </View>
-              </Pressable>
+              </View>
+            ) : null}
+          </ScrollView>
 
-              <Pressable
-                style={styles.primeOption}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setCameraPrimed(!cameraPrimed);
-                }}
-              >
-                <Text style={styles.primeCheck}>
-                  {cameraPrimed ? "☑" : "☐"}
-                </Text>
-                <View style={styles.primeTextGroup}>
-                  <Text style={styles.primeTitle}>Camera & Studio Access</Text>
-                  <Text style={styles.primeSub}>
-                    Snap products directly into the AI Studio retouch lightbox
-                  </Text>
-                </View>
-              </Pressable>
-            </Card>
-          )}
-
-          {/* Actions */}
-          <View style={styles.actionRow}>
-            <Button
-              title={isLastStep ? "Enter Halal Market ۞" : "Next Step →"}
-              variant="gold"
-              onPress={handleNext}
-            />
-            {currentStepIdx > 0 && (
-              <Button
-                title="← Back"
-                variant="outline"
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setCurrentStepIdx((prev) => prev - 1);
-                }}
-              />
-            )}
+          <View style={styles.footer}>
+            {index > 0 ? (
+              <View style={styles.backBtn}>
+                <Button
+                  title="Back"
+                  variant="outline"
+                  onPress={() => {
+                    void hapticFeedback.selection();
+                    setIndex((i) => i - 1);
+                  }}
+                />
+              </View>
+            ) : null}
+            <View style={styles.nextBtn}>
+              <Button title={isLast ? "Start selling" : "Next"} variant="gold" size="lg" onPress={handleNext} />
+            </View>
           </View>
-        </ScrollView>
-      </View>
+        </View>
+      </UiSchemeProvider>
     </Modal>
   );
 }
@@ -219,173 +171,120 @@ export function OnboardingModal(): React.JSX.Element | null {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: tokens.colors.light.bgCanvas,
   },
-  headerBar: {
+  topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.light.borderSubtle,
-    backgroundColor: tokens.colors.light.bgRaised,
+    paddingHorizontal: 24,
+    paddingTop: 20,
   },
-  headerBrand: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: tokens.colors.light.gold,
-    letterSpacing: 1.5,
-  },
-  skipBtn: {
-    padding: tokens.spacing.xs,
-  },
-  skipText: {
+  brand: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 12,
-    fontWeight: "600",
-    color: tokens.colors.light.contentSecondary,
+    letterSpacing: 1.8,
   },
-  scrollContent: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.lg,
-    paddingBottom: 60,
+  skip: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 14,
   },
   progressRow: {
     flexDirection: "row",
-    justifyContent: "center",
-    gap: tokens.spacing.sm,
-    marginTop: tokens.spacing.sm,
+    gap: 6,
+    paddingHorizontal: 24,
+    marginTop: 16,
   },
-  progressDot: {
-    width: 24,
-    height: 4,
+  progressBar: {
+    flex: 1,
+    height: 3,
     borderRadius: 2,
-    backgroundColor: tokens.colors.light.borderSubtle,
   },
-  progressDotActive: {
-    backgroundColor: tokens.colors.light.gold,
-    width: 36,
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 36,
+    paddingBottom: 24,
+    gap: 14,
   },
-  progressDotDone: {
-    backgroundColor: tokens.colors.light.accent,
-  },
-  heroBox: {
+  emblemWrap: {
     alignItems: "center",
-    gap: tokens.spacing.sm,
-    marginVertical: tokens.spacing.sm,
+    marginBottom: 12,
   },
-  emblemBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: tokens.radii.lg,
-    backgroundColor: tokens.colors.light.bgSurface,
-    borderWidth: 1.5,
-    borderColor: tokens.colors.light.gold,
+  emblemRing: {
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: tokens.colors.light.contentPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: tokens.elevation.light.card.elevation,
   },
-  emblemText: {
-    fontSize: 26,
-    color: tokens.colors.light.gold,
+  emblem: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  stepCard: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.light.bgSurface,
-    borderColor: tokens.colors.light.borderStrong,
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11.5,
+    letterSpacing: 1.6,
+    textAlign: "center",
   },
-  stepTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: tokens.colors.light.contentPrimary,
-    letterSpacing: 0.3,
+  title: {
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -0.6,
+    textAlign: "center",
   },
-  stepSubtitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: tokens.colors.light.accent,
+  body: {
+    fontFamily: fontFamilies.body,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
+    marginBottom: 6,
   },
-  stepDescription: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: tokens.colors.light.contentSecondary,
+  pointsCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    gap: 14,
   },
-  divider: {
-    height: 1,
-    backgroundColor: tokens.colors.light.borderSubtle,
-    marginVertical: tokens.spacing.xs,
-  },
-  highlightsHeader: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: tokens.colors.light.contentMuted,
-    letterSpacing: 1,
-  },
-  highlightsList: {
-    gap: tokens.spacing.xs,
-  },
-  highlightRow: {
+  pointRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: tokens.spacing.sm,
+    gap: 10,
   },
-  checkIcon: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: tokens.colors.light.accent,
-  },
-  highlightText: {
+  pointText: {
     flex: 1,
-    fontSize: 12,
-    color: tokens.colors.light.contentPrimary,
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  permission: {
+    flexDirection: "row",
+    gap: 10,
+    padding: 14,
+    borderRadius: 16,
+  },
+  permissionText: {
+    flex: 1,
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
     lineHeight: 18,
   },
-  primingCard: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.sm,
-    backgroundColor: tokens.colors.light.bgRaised,
-    borderColor: tokens.colors.light.borderSubtle,
-  },
-  primingHeader: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: tokens.colors.light.gold,
-    letterSpacing: 1,
-  },
-  primingNotice: {
-    fontSize: 11,
-    color: tokens.colors.light.contentSecondary,
-    marginBottom: tokens.spacing.xs,
-  },
-  primeOption: {
+  footer: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
+    gap: 10,
+    paddingHorizontal: 24,
+    paddingBottom: 28,
+    paddingTop: 8,
   },
-  primeCheck: {
-    fontSize: 20,
-    color: tokens.colors.light.accent,
-  },
-  primeTextGroup: {
+  backBtn: {
     flex: 1,
   },
-  primeTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-  },
-  primeSub: {
-    fontSize: 10,
-    color: tokens.colors.light.contentSecondary,
-  },
-  actionRow: {
-    gap: tokens.spacing.sm,
-    marginTop: tokens.spacing.md,
+  nextBtn: {
+    flex: 2,
   },
 });

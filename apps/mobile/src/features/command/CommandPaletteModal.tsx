@@ -1,250 +1,222 @@
 import React, { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { createSyncExecutor, defaultApiClient, queryKeys, syncQueue } from "@repo/api";
 import { type Order, type Product } from "@repo/schemas";
-import { Badge, hapticFeedback, tokens } from "@repo/ui";
+import { fontFamilies, hapticFeedback, tokens } from "@repo/ui";
+import { formatOrderTotal, orderStatusIcon } from "../orders/orderListFormat";
+import { formatPrice } from "../products/catalogueFormat";
+import { statusTitle } from "../orders/orderDetailFormat";
 import { useSettingsStore } from "../settings/settingsStore";
+import { useAppTheme } from "../theme/ThemeContext";
+import { type CommandAction, resultCount, searchCommands } from "./commandResults";
 import { useCommandPaletteStore } from "./commandStore";
 
-export interface CommandItem {
-  id: string;
-  category: "ACTION" | "PRODUCT" | "ORDER";
-  title: string;
-  subtitle?: string;
-  onSelect: () => void;
+type IconName = keyof typeof Ionicons.glyphMap;
+
+interface PaletteAction extends CommandAction {
+  icon: IconName;
+  run: () => void | Promise<void>;
 }
 
 export function CommandPaletteModal(): React.JSX.Element | null {
   const { isOpen, close } = useCommandPaletteStore();
+  const { isDark, colors } = useAppTheme();
   const [query, setQuery] = useState("");
   const queryClient = useQueryClient();
 
-  // Retrieve cached data from TanStack Query
-  const cachedProducts =
-    queryClient.getQueryData<Product[]>(queryKeys.products.list()) ?? [];
-  const cachedOrders =
-    queryClient.getQueryData<Order[]>(queryKeys.orders.list()) ?? [];
+  // Only what the app has already loaded can be searched here.
+  const cachedProducts = queryClient.getQueryData<Product[]>(queryKeys.products.list()) ?? [];
+  const cachedOrders = queryClient.getQueryData<Order[]>(queryKeys.orders.list()) ?? [];
 
-  const staticActions: CommandItem[] = useMemo(
+  const actions: PaletteAction[] = useMemo(
     () => [
       {
         id: "act_add_product",
-        category: "ACTION",
-        title: "+ Add New Product",
-        subtitle: "Capture photos and draft catalogue entry",
-        onSelect: () => {
-          close();
-          router.push("/products/create");
-        },
+        icon: "add-circle-outline",
+        title: "Add a product",
+        subtitle: "Photos, price, sizes and colours",
+        keywords: "new create piece",
+        run: () => router.push("/products/create"),
       },
       {
-        id: "act_view_orders",
-        category: "ACTION",
-        title: "Track Customer Orders",
-        subtitle: "View order queue and live fulfillment timeline",
-        onSelect: () => {
-          close();
-          router.push("/(tabs)/orders");
-        },
+        id: "act_orders",
+        icon: "receipt-outline",
+        title: "Orders",
+        subtitle: "Accept, pack and ship",
+        keywords: "customers buyers",
+        run: () => router.push("/(tabs)/orders"),
       },
       {
-        id: "act_view_catalogue",
-        category: "ACTION",
-        title: "Browse Product Catalogue",
-        subtitle: "Manage 5,000 inventory items and stock toggles",
-        onSelect: () => {
-          close();
-          router.push("/(tabs)/products");
-        },
+        id: "act_catalogue",
+        icon: "pricetags-outline",
+        title: "Catalogue",
+        subtitle: "Prices and stock",
+        keywords: "products inventory",
+        run: () => router.push("/(tabs)/products"),
       },
       {
         id: "act_payouts",
-        category: "ACTION",
-        title: "Financial Vault & Payouts",
-        subtitle: "Biometric secured M-Pesa disbursement",
-        onSelect: () => {
-          close();
-          router.push("/payouts");
-        },
+        icon: "wallet-outline",
+        title: "Payouts",
+        subtitle: "Money waiting to be paid out",
+        keywords: "balance money earnings",
+        run: () => router.push("/payouts"),
       },
       {
         id: "act_settings",
-        category: "ACTION",
-        title: "Merchant Preferences & Settings",
-        subtitle: "Theme appearance, tactile engine, diagnostics",
-        onSelect: () => {
-          close();
-          useSettingsStore.getState().openSettings();
-        },
+        icon: "settings-outline",
+        title: "Settings",
+        subtitle: "Day and night, vibration, cached data",
+        keywords: "theme dark light appearance haptics preferences",
+        run: () => useSettingsStore.getState().openSettings(),
       },
       {
-        id: "act_onboarding",
-        category: "ACTION",
-        title: "۞ Halal Market Welcome & Tour",
-        subtitle: "Replay 3-step guide to Halal Studio & Ops",
-        onSelect: () => {
-          close();
-          useSettingsStore.getState().openOnboarding();
-        },
+        id: "act_tour",
+        icon: "compass-outline",
+        title: "Welcome tour",
+        subtitle: "A short look at what the app does",
+        keywords: "onboarding help guide",
+        run: () => useSettingsStore.getState().openOnboarding(),
       },
       {
-        id: "act_sync_now",
-        category: "ACTION",
-        title: "Flush Offline Mutations",
-        subtitle: "Force settle queued offline synchronization jobs",
-        onSelect: async () => {
-          close();
-          const executor = createSyncExecutor(defaultApiClient);
-          await syncQueue.flushQueue(executor);
+        id: "act_sync",
+        icon: "cloud-upload-outline",
+        title: "Send offline changes now",
+        subtitle: "Changes made without signal",
+        keywords: "sync queue offline",
+        run: async () => {
+          await syncQueue.flushQueue(createSyncExecutor(defaultApiClient));
           syncQueue.clearSettled();
           void queryClient.invalidateQueries();
-          hapticFeedback.success();
+          void hapticFeedback.success();
         },
       },
     ],
-    [close, queryClient]
+    [queryClient],
   );
 
-  const filteredItems = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      return staticActions;
-    }
-
-    const matchedActions = staticActions.filter(
-      (a) =>
-        a.title.toLowerCase().includes(q) ||
-        (a.subtitle && a.subtitle.toLowerCase().includes(q))
-    );
-
-    const matchedProducts: CommandItem[] = cachedProducts
-      .filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          p.id.toLowerCase().includes(q)
-      )
-      .slice(0, 8)
-      .map((p) => ({
-        id: `prod_${p.id}`,
-        category: "PRODUCT",
-        title: p.title,
-        subtitle: `${p.category} · ${p.currency ?? "ETB"} ${p.price.toLocaleString()} · ${p.inStock ? "In Stock" : "Out of Stock"}`,
-        onSelect: () => {
-          close();
-          router.push(`/products/${p.id}`);
-        },
-      }));
-
-    const matchedOrders: CommandItem[] = cachedOrders
-      .filter(
-        (o) =>
-          o.id.toLowerCase().includes(q) ||
-          o.customer.name.toLowerCase().includes(q) ||
-          o.status.toLowerCase().includes(q)
-      )
-      .slice(0, 8)
-      .map((o) => ({
-        id: `ord_${o.id}`,
-        category: "ORDER",
-        title: `Order #${o.id.slice(0, 8)} - ${o.customer.name}`,
-        subtitle: `${o.status.toUpperCase()} · ${o.currency ?? "ETB"} ${o.total.toLocaleString()}`,
-        onSelect: () => {
-          close();
-          router.push(`/orders/${o.id}`);
-        },
-      }));
-
-    return [...matchedActions, ...matchedProducts, ...matchedOrders];
-  }, [query, staticActions, cachedProducts, cachedOrders, close]);
+  const results = useMemo(
+    () => searchCommands(query, actions, cachedProducts, cachedOrders),
+    [query, actions, cachedProducts, cachedOrders],
+  );
 
   if (!isOpen) {
     return null;
   }
 
-  const handleSelectItem = (item: CommandItem) => {
-    hapticFeedback.selection();
-    item.onSelect();
+  const dismiss = () => {
+    setQuery("");
+    close();
   };
 
+  const select = (run: () => void | Promise<void>) => {
+    void hapticFeedback.selection();
+    dismiss();
+    void run();
+  };
+
+  const typed = query.trim().length > 0;
+  const nothingLoaded = cachedProducts.length === 0 && cachedOrders.length === 0;
+  const rowPressed = isDark ? "rgba(243, 235, 221, 0.06)" : "rgba(22, 35, 29, 0.05)";
+
+  const groupLabel = (label: string) => (
+    <Text style={[styles.groupLabel, { color: colors.textTertiary }]}>{label}</Text>
+  );
+
+  const row = (key: string, icon: IconName, title: string, subtitle: string, run: () => void | Promise<void>, tint: string = colors.gold) => (
+    <Pressable
+      key={key}
+      onPress={() => select(run)}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${subtitle}`}
+      style={({ pressed }) => [styles.row, pressed ? { backgroundColor: rowPressed } : null]}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: colors.goldSubtle }]}>
+        <Ionicons name={icon} size={18} color={tint} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+    </Pressable>
+  );
+
   return (
-    <Modal visible={isOpen} animationType="fade" transparent>
-      <View style={styles.overlay}>
-        <View style={styles.paletteModal}>
-          {/* Search Input Bar */}
-          <View style={styles.searchHeader}>
-            <Text style={styles.searchIcon}>⌘K</Text>
+    <Modal visible={isOpen} animationType="fade" transparent onRequestClose={dismiss}>
+      <View style={[styles.overlay, { backgroundColor: colors.bgOverlay }]}>
+        <Pressable style={styles.backdrop} onPress={dismiss} accessibilityLabel="Close search" />
+        <View style={[styles.sheet, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
+          <View style={[styles.searchBar, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
+            <Ionicons name="search" size={18} color={colors.gold} />
             <TextInput
-              style={styles.searchInput}
-              placeholder="Type a command, search products, or orders..."
-              placeholderTextColor={tokens.colors.light.contentMuted}
+              style={[styles.searchInput, { color: colors.textPrimary }]}
+              placeholder="Search orders, products or actions"
+              placeholderTextColor={colors.textTertiary}
               value={query}
               onChangeText={setQuery}
               autoFocus
               autoCapitalize="none"
               autoCorrect={false}
-              clearButtonMode="while-editing"
+              returnKeyType="search"
             />
-            <Pressable
-              onPress={() => {
-                hapticFeedback.selection();
-                close();
-              }}
-              style={styles.escButton}
-            >
-              <Text style={styles.escText}>ESC</Text>
-            </Pressable>
+            {typed ? (
+              <Pressable onPress={() => setQuery("")} hitSlop={8} accessibilityLabel="Clear search">
+                <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+              </Pressable>
+            ) : null}
           </View>
 
-          {/* Results List */}
-          <FlatList
-            data={filteredItems}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.listContent}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => handleSelectItem(item)}
-                style={({ pressed }) => [
-                  styles.itemRow,
-                  pressed && styles.itemRowPressed,
-                ]}
-              >
-                <View style={styles.itemMeta}>
-                  <Text style={styles.itemTitle}>{item.title}</Text>
-                  {item.subtitle && (
-                    <Text style={styles.itemSubtitle}>{item.subtitle}</Text>
-                  )}
-                </View>
-                <Badge
-                  label={item.category}
-                  variant={
-                    item.category === "ACTION"
-                      ? "info"
-                      : item.category === "PRODUCT"
-                        ? "success"
-                        : "warning"
-                  }
-                  size="sm"
-                />
-              </Pressable>
+          <ScrollView style={styles.results} keyboardShouldPersistTaps="handled">
+            {results.actions.length > 0 ? groupLabel(typed ? "ACTIONS" : "GO TO") : null}
+            {results.actions.map((a) => row(a.id, a.icon, a.title, a.subtitle, a.run))}
+
+            {results.orders.length > 0 ? groupLabel("ORDERS") : null}
+            {results.orders.map((o) =>
+              row(
+                `ord_${o.id}`,
+                orderStatusIcon(o.status),
+                `${o.orderNumber} \u00B7 ${o.customer.name}`,
+                `${statusTitle(o.status)} \u00B7 ${formatOrderTotal(o.currency, o.total)}`,
+                () => router.push(`/orders/${o.id}`),
+              ),
             )}
-            ListEmptyComponent={
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>No matching commands or items</Text>
+
+            {results.products.length > 0 ? groupLabel("PRODUCTS") : null}
+            {results.products.map((p) =>
+              row(
+                `prod_${p.id}`,
+                "pricetag-outline",
+                p.title,
+                `${p.category} \u00B7 ${formatPrice(p.currency, p.price)} \u00B7 ${p.inStock ? "In stock" : "Out of stock"}`,
+                () => router.push(`/products/${p.id}`),
+                p.inStock ? colors.gold : colors.textTertiary,
+              ),
+            )}
+
+            {typed && resultCount(results) === 0 ? (
+              <View style={styles.empty}>
+                <Text style={[styles.emptyGlyph, { color: colors.gold }]}>{"\u06DE"}</Text>
+                <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Nothing matches “{query.trim()}”</Text>
+                <Text style={[styles.emptyHint, { color: colors.textSecondary }]}>
+                  {nothingLoaded
+                    ? "Open Orders or Catalogue once and their items can be searched here."
+                    : "Try an order number, a customer's name or a product title."}
+                </Text>
               </View>
-            }
-          />
+            ) : null}
+          </ScrollView>
+
+          <Pressable onPress={dismiss} style={[styles.cancel, { borderTopColor: colors.borderSubtle }]} accessibilityRole="button">
+            <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Close</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -254,101 +226,105 @@ export function CommandPaletteModal(): React.JSX.Element | null {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: tokens.colors.light.bgOverlay,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: tokens.spacing.md,
+    paddingHorizontal: 16,
+    paddingTop: 72,
+    paddingBottom: 32,
   },
-  paletteModal: {
-    width: "100%",
-    maxWidth: 520,
-    maxHeight: "75%",
-    backgroundColor: tokens.colors.light.bgCanvas,
-    borderRadius: tokens.radii.lg,
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  sheet: {
+    maxHeight: "100%",
+    borderRadius: tokens.radii.sheet,
     borderWidth: 1,
-    borderColor: tokens.colors.light.borderStrong,
-    shadowColor: tokens.colors.light.contentPrimary,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: tokens.elevation.light.modal.elevation,
     overflow: "hidden",
   },
-  searchHeader: {
+  searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.light.borderSubtle,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    backgroundColor: tokens.colors.light.bgSurface,
-    gap: tokens.spacing.sm,
-  },
-  searchIcon: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.colors.light.accent,
-    backgroundColor: tokens.colors.light.bgRaised,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: tokens.radii.sm,
-    overflow: "hidden",
+    gap: 10,
+    margin: 14,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    borderRadius: 16,
+    borderWidth: 1,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
-    color: tokens.colors.light.contentPrimary,
-    paddingVertical: tokens.spacing.sm,
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 15,
+    paddingVertical: 10,
   },
-  escButton: {
-    paddingHorizontal: tokens.spacing.xs,
-    paddingVertical: 2,
-    borderRadius: tokens.radii.sm,
-    backgroundColor: tokens.colors.light.bgRaised,
-    borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
+  results: {
+    flexGrow: 0,
   },
-  escText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: tokens.colors.light.contentSecondary,
+  groupLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 4,
   },
-  listContent: {
-    paddingVertical: tokens.spacing.xs,
-  },
-  itemRow: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: tokens.spacing.sm,
-    paddingHorizontal: tokens.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.light.borderSubtle,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minHeight: 56,
   },
-  itemRowPressed: {
-    backgroundColor: tokens.colors.light.bgRaised,
-  },
-  itemMeta: {
-    flex: 1,
-    marginRight: tokens.spacing.sm,
-  },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
-  },
-  itemSubtitle: {
-    fontSize: 12,
-    color: tokens.colors.light.contentSecondary,
-    marginTop: 2,
-  },
-  emptyContainer: {
-    padding: tokens.spacing.xl,
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  emptyText: {
-    fontSize: 13,
-    color: tokens.colors.light.contentSecondary,
+  rowText: {
+    flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 14.5,
+  },
+  rowSubtitle: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+  },
+  empty: {
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+  },
+  emptyGlyph: {
+    fontSize: 30,
+    lineHeight: 38,
+  },
+  emptyTitle: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
+    textAlign: "center",
+  },
+  emptyHint: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  cancel: {
+    alignItems: "center",
+    paddingVertical: 14,
+    borderTopWidth: 1,
+  },
+  cancelText: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 14,
   },
 });
