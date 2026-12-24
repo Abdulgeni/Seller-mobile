@@ -1,24 +1,12 @@
-import React, { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  Share,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import type { Order, PaymentProvider, PaymentTransaction } from "@repo/schemas";
-import {
-  Button,
-  Card,
-  hapticFeedback,
-  Input,
-  PaymentReceiptConfirmation,
-  tokens,
-} from "@repo/ui";
+import { Button, fontFamilies, hapticFeedback, Input, tokens } from "@repo/ui";
+import { formatOrderTotal } from "../orders/orderListFormat";
+import { failureText, normalisePhone, PROVIDERS, providerLabel } from "../orders/sheetFormat";
+import { isDemoBackend } from "../system/demoMode";
+import { useAppTheme } from "../theme/ThemeContext";
 import { defaultPaymentService } from "./paymentService";
 
 export interface PaymentSheetModalProps {
@@ -28,46 +16,78 @@ export interface PaymentSheetModalProps {
   onSuccess: (tx: PaymentTransaction) => void;
 }
 
-export function PaymentSheetModal({
-  order,
-  visible,
-  onClose,
-  onSuccess,
-}: PaymentSheetModalProps): React.JSX.Element {
-  const [selectedProvider, setSelectedProvider] = useState<PaymentProvider>("TELEBIRR");
+type Status = "IDLE" | "SENDING" | "PENDING" | "WAITING" | "SUCCESS" | "FAILED";
+
+// How long to keep asking the provider before handing control back to the seller.
+const POLL_EVERY_MS = 2000;
+const POLL_ATTEMPTS = 5;
+
+// The amount sits on the Emerald hero, as on the dashboard, in day and night.
+const hero = tokens.colors.dark;
+
+export function PaymentSheetModal({ order, visible, onClose, onSuccess }: PaymentSheetModalProps): React.JSX.Element {
+  const { colors } = useAppTheme();
+  const demo = isDemoBackend();
+  const [provider, setProvider] = useState<PaymentProvider>("TELEBIRR");
   const [phone, setPhone] = useState(order.customer.phone);
+  const [phoneError, setPhoneError] = useState<string | undefined>(undefined);
   const [accountNumber, setAccountNumber] = useState("");
-  const [status, setStatus] = useState<"IDLE" | "INITIATING" | "PENDING" | "SUCCESS" | "FAILED">("IDLE");
+  const [status, setStatus] = useState<Status>("IDLE");
   const [completedTx, setCompletedTx] = useState<PaymentTransaction | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const normalizePhone = (raw: string): string => {
-    const cleaned = raw.replace(/\s+/g, "");
-    if (cleaned.startsWith("+251")) return cleaned;
-    if (cleaned.startsWith("09") || cleaned.startsWith("07")) {
-      return `+251${cleaned.slice(1)}`;
+  useEffect(
+    () => () => {
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+    },
+    [],
+  );
+
+  const busy = status === "SENDING" || status === "PENDING";
+
+  const settle = (tx: PaymentTransaction | null, fallback?: string) => {
+    if (tx?.state === "SUCCESS") {
+      setStatus("SUCCESS");
+      setCompletedTx(tx);
+      onSuccess(tx);
+      void hapticFeedback.success();
+      return true;
     }
-    if (cleaned.startsWith("9") || cleaned.startsWith("7")) {
-      return `+251${cleaned}`;
+    if (tx && tx.state !== "PENDING") {
+      setStatus("FAILED");
+      setErrorMessage(failureText(tx, fallback));
+      void hapticFeedback.warning();
+      return true;
     }
-    return cleaned;
+    return false;
   };
 
-  const handleInitiatePayment = async () => {
-    const formattedPhone = normalizePhone(phone);
-    if (!formattedPhone || formattedPhone.length < 10) {
-      Alert.alert(
-        "Invalid Phone",
-        "Please enter a valid Ethiopian mobile number (e.g. 0911234567 or +251911234567)"
-      );
+  // Ask for the result a few times; if there is still no answer, say so instead of guessing.
+  const poll = (attempt: number) => {
+    pollTimer.current = setTimeout(async () => {
+      try {
+        const latest = await defaultPaymentService.recoverActivePayment();
+        if (settle(latest)) return;
+      } catch {
+        // A failed check is treated like no answer yet.
+      }
+      if (attempt + 1 < POLL_ATTEMPTS) poll(attempt + 1);
+      else setStatus("WAITING");
+    }, POLL_EVERY_MS);
+  };
+
+  const handleSend = async () => {
+    const formatted = normalisePhone(phone);
+    if (!formatted) {
+      setPhoneError("Enter a mobile number, e.g. 0911 234 567 or +251 911 234 567");
+      void hapticFeedback.warning();
       return;
     }
-
-    hapticFeedback.selection();
-    setStatus("INITIATING");
+    setPhoneError(undefined);
+    void hapticFeedback.selection();
+    setStatus("SENDING");
     setErrorMessage(null);
-
-    const idempotencyKey = `pay_${order.id}_${selectedProvider}_${Date.now()}`;
 
     try {
       const tx = await defaultPaymentService.initiatePayment({
@@ -75,185 +95,224 @@ export function PaymentSheetModal({
         vendorId: order.vendorId,
         amount: order.total,
         currency: order.currency,
-        customerPhone: formattedPhone,
-        provider: selectedProvider,
-        accountNumber: selectedProvider === "CBE" ? accountNumber || undefined : undefined,
-        idempotencyKey,
+        customerPhone: formatted,
+        provider,
+        accountNumber: provider === "CBE" ? accountNumber || undefined : undefined,
+        idempotencyKey: `pay_${order.id}_${provider}_${Date.now()}`,
       });
-
-      if (tx.state === "PENDING") {
+      if (!settle(tx, "The request was not accepted.")) {
         setStatus("PENDING");
-        // Simulated settlement
-        setTimeout(async () => {
-          const recovered = await defaultPaymentService.recoverActivePayment();
-          if (recovered && recovered.state === "SUCCESS") {
-            setStatus("SUCCESS");
-            setCompletedTx(recovered);
-            onSuccess(recovered);
-            hapticFeedback.success();
-          } else if (recovered && recovered.state === "FAILED") {
-            setStatus("FAILED");
-            setErrorMessage(recovered.failureReason ?? "Payment was declined");
-            hapticFeedback.warning();
-          } else {
-            setStatus("SUCCESS");
-            setCompletedTx(tx);
-            onSuccess(tx);
-            hapticFeedback.success();
-          }
-        }, 1600);
-      } else if (tx.state === "SUCCESS") {
-        setStatus("SUCCESS");
-        setCompletedTx(tx);
-        onSuccess(tx);
-        hapticFeedback.success();
-      } else {
-        setStatus("FAILED");
-        setErrorMessage(tx.failureReason ?? "Payment request was rejected");
-        hapticFeedback.warning();
+        poll(0);
       }
     } catch (err: unknown) {
       setStatus("FAILED");
-      setErrorMessage(err instanceof Error ? err.message : "Payment failed");
-      hapticFeedback.warning();
+      setErrorMessage(err instanceof Error ? err.message : "The payment request could not be sent.");
+      void hapticFeedback.warning();
+    }
+  };
+
+  const handleCheckAgain = async () => {
+    setStatus("PENDING");
+    try {
+      const latest = await defaultPaymentService.recoverActivePayment();
+      if (!settle(latest)) setStatus("WAITING");
+    } catch {
+      setStatus("WAITING");
     }
   };
 
   const handleShareReceipt = async () => {
     if (!completedTx) return;
-    hapticFeedback.selection();
-    const text = defaultPaymentService.formatReceiptText(completedTx);
+    void hapticFeedback.selection();
     await Share.share({
-      title: `Payment Receipt - ${order.orderNumber}`,
-      message: text,
+      title: `Receipt - ${order.orderNumber}`,
+      message: defaultPaymentService.formatReceiptText(completedTx, { demo }),
     });
   };
 
-  const providers: { id: PaymentProvider; label: string; badge: string }[] = [
-    { id: "TELEBIRR", label: "Telebirr", badge: "Ethio Telecom" },
-    { id: "CBE", label: "CBE Birr", badge: "Commercial Bank" },
-    { id: "MPESA", label: "M-Pesa", badge: "Safaricom ETH" },
-  ];
+  const close = () => {
+    if (busy) return;
+    onClose();
+  };
+
+  const detailRow = (label: string, value: string, last = false) => (
+    <View style={[styles.detailRow, last ? null : { borderBottomColor: colors.borderSubtle, borderBottomWidth: 1 }]}>
+      <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.detailValue, { color: colors.textPrimary }]} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
+  );
+
+  const notice = (icon: keyof typeof Ionicons.glyphMap, text: string, tone: "gold" | "critical" | "neutral") => {
+    const tint = tone === "gold" ? colors.gold : tone === "critical" ? colors.critical : colors.textSecondary;
+    const bg = tone === "gold" ? colors.goldSubtle : tone === "critical" ? colors.criticalSubtle : colors.bgRaised;
+    return (
+      <View style={[styles.notice, { backgroundColor: bg }]}>
+        <Ionicons name={icon} size={16} color={tint} />
+        <Text style={[styles.noticeText, { color: colors.textPrimary }]}>{text}</Text>
+      </View>
+    );
+  };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Card style={styles.sheetContent}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
+      <View style={[styles.backdrop, { backgroundColor: colors.bgOverlay }]}>
+        <View style={[styles.sheet, { backgroundColor: colors.bgCanvas, borderColor: colors.borderSubtle }]}>
           <View style={styles.headerRow}>
-            <View>
-              <Text style={styles.title}>Collect Payment</Text>
-              <Text style={styles.subtitle}>Ethiopian Digital Payment Suite</Text>
+            <View style={styles.headerText}>
+              <Text style={[styles.eyebrow, { color: colors.gold }]}>ORDER {order.orderNumber}</Text>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>
+                {status === "SUCCESS" ? "Payment received" : "Collect payment"}
+              </Text>
             </View>
-            <TouchableOpacity onPress={onClose} disabled={status === "INITIATING" || status === "PENDING"}>
-              <Text style={styles.closeBtn}>✕</Text>
-            </TouchableOpacity>
+            <Pressable
+              onPress={close}
+              disabled={busy}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              style={[styles.closeBtn, { backgroundColor: colors.bgRaised, opacity: busy ? 0.4 : 1 }]}
+            >
+              <Ionicons name="close" size={18} color={colors.textPrimary} />
+            </Pressable>
           </View>
 
-          {status === "SUCCESS" && completedTx ? (
-            <PaymentReceiptConfirmation
-              transaction={completedTx}
-              onShare={handleShareReceipt}
-              onDone={onClose}
-            />
-          ) : (
-            <>
-              {/* Order Amount Callout */}
-              <View style={styles.amountBox}>
-                <Text style={styles.amountLabel}>AMOUNT DUE</Text>
-                <Text style={styles.amountHighlight}>
-                  {order.currency} {order.total.toLocaleString()}
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {demo ? notice("flask-outline", "Demo mode: no prompt reaches a real phone and no money moves.", "gold") : null}
+
+            <View style={[styles.amountCard, { backgroundColor: hero.bgCanvas, borderColor: "rgba(212, 175, 106, 0.3)" }]}>
+              <Text style={[styles.amountLabel, { color: hero.gold }]}>
+                {status === "SUCCESS" ? "PAID" : "AMOUNT DUE"}
+              </Text>
+              <Text style={[styles.amount, { color: hero.textPrimary }]}>{formatOrderTotal(order.currency, order.total)}</Text>
+              <Text style={[styles.amountNote, { color: hero.textSecondary }]}>{order.customer.name}</Text>
+            </View>
+
+            {status === "SUCCESS" && completedTx ? (
+              <>
+                <View style={[styles.card, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
+                  <View style={styles.successRow}>
+                    <View style={[styles.successIcon, { backgroundColor: colors.accentSubtle }]}>
+                      <Ionicons name="checkmark" size={20} color={colors.accent} />
+                    </View>
+                    <Text style={[styles.successText, { color: colors.textPrimary }]}>
+                      Approved by the customer on {providerLabel(completedTx.provider)}
+                    </Text>
+                  </View>
+                  {detailRow("Reference", completedTx.providerReference ?? completedTx.checkoutRequestId)}
+                  {detailRow("Phone", completedTx.customerPhone)}
+                  {detailRow("Time", new Date(completedTx.completedAt ?? completedTx.initiatedAt).toLocaleString(), true)}
+                </View>
+                <Button title="Share receipt" variant="outline" onPress={handleShareReceipt} />
+                <Button title="Done" variant="gold" size="lg" onPress={onClose} />
+              </>
+            ) : (
+              <>
+                <Text style={[styles.sectionLabel, { color: colors.textTertiary }]}>PAY WITH</Text>
+                <View style={styles.providerRow}>
+                  {PROVIDERS.map((p) => {
+                    const selected = provider === p.id;
+                    return (
+                      <Pressable
+                        key={p.id}
+                        disabled={busy}
+                        onPress={() => {
+                          void hapticFeedback.selection();
+                          setProvider(p.id);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected, disabled: busy }}
+                        style={[
+                          styles.providerChip,
+                          {
+                            backgroundColor: selected ? colors.gold : colors.bgSurface,
+                            borderColor: selected ? colors.gold : colors.borderSubtle,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.providerText,
+                            { color: selected ? colors.textInverse : colors.textPrimary },
+                            selected ? styles.bold : null,
+                          ]}
+                        >
+                          {p.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                  The customer gets a request on their phone and approves it with their {providerLabel(provider)} PIN.
                 </Text>
-              </View>
 
-              {/* Payment Provider Segmented Control */}
-              <Text style={styles.inputSectionLabel}>SELECT PAYMENT METHOD</Text>
-              <View style={styles.providerRow}>
-                {providers.map((p) => {
-                  const isSelected = selectedProvider === p.id;
-                  return (
-                    <Pressable
-                      key={p.id}
-                      style={[
-                        styles.providerCard,
-                        isSelected && styles.providerCardActive,
-                      ]}
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        setSelectedProvider(p.id);
-                      }}
-                    >
-                      <Text style={[styles.providerTitle, isSelected && styles.providerTitleActive]}>
-                        {p.label}
-                      </Text>
-                      <Text style={styles.providerBadge}>{p.badge}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Method-Specific Instructions */}
-              <View style={styles.hintBox}>
-                <Text style={styles.hintText}>
-                  {selectedProvider === "TELEBIRR" &&
-                    "✦ Telebirr: Prompt pushes directly to customer's phone (*127# or Telebirr SuperApp)."}
-                  {selectedProvider === "CBE" &&
-                    "✦ CBE Birr: Direct debit prompt via Commercial Bank of Ethiopia (*847#)."}
-                  {selectedProvider === "MPESA" &&
-                    "✦ M-Pesa: Safaricom Ethiopia USSD STK prompt sent to customer (*733#)."}
-                </Text>
-              </View>
-
-              <Input
-                label="Customer Mobile Number"
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="0911234567 or +251911234567"
-                keyboardType="phone-pad"
-              />
-
-              {selectedProvider === "CBE" && (
                 <Input
-                  label="CBE Account Number (Optional)"
-                  value={accountNumber}
-                  onChangeText={setAccountNumber}
-                  placeholder="1000XXXXXXXXX (Optional for direct transfer)"
-                  keyboardType="numeric"
+                  label="Customer's mobile number"
+                  value={phone}
+                  onChangeText={(text) => {
+                    setPhone(text);
+                    if (phoneError) setPhoneError(undefined);
+                  }}
+                  placeholder="0911 234 567"
+                  keyboardType="phone-pad"
+                  editable={!busy}
+                  error={phoneError}
                 />
-              )}
 
-              {status === "PENDING" && (
-                <View style={styles.pendingBox}>
-                  <ActivityIndicator size="small" color={tokens.colors.light.accent} />
-                  <Text style={styles.pendingText}>
-                    Prompt dispatched via {selectedProvider}. Waiting for customer PIN authorization...
-                  </Text>
-                </View>
-              )}
+                {provider === "CBE" ? (
+                  <Input
+                    label="CBE account number (optional)"
+                    value={accountNumber}
+                    onChangeText={setAccountNumber}
+                    placeholder="Only if the customer pays from an account"
+                    keyboardType="number-pad"
+                    editable={!busy}
+                  />
+                ) : null}
 
-              {status === "FAILED" && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>Payment Error: {errorMessage}</Text>
-                </View>
-              )}
+                {status === "PENDING" ? (
+                  <View style={[styles.notice, { backgroundColor: colors.bgRaised }]}>
+                    <ActivityIndicator size="small" color={colors.gold} />
+                    <Text style={[styles.noticeText, { color: colors.textPrimary }]}>
+                      Waiting for the customer to approve on their phone.
+                    </Text>
+                  </View>
+                ) : null}
+                {status === "WAITING"
+                  ? notice(
+                      "time-outline",
+                      "No answer yet. The customer may still approve. Check again in a moment, or close and come back to this order.",
+                      "neutral",
+                    )
+                  : null}
+                {status === "FAILED" && errorMessage ? notice("alert-circle-outline", errorMessage, "critical") : null}
 
-              <View style={styles.buttonStack}>
-                <Button
-                  title={
-                    status === "INITIATING"
-                      ? "Dispatching Request..."
-                      : status === "PENDING"
-                        ? "Awaiting Customer Authorization..."
-                        : `Send ${selectedProvider === "TELEBIRR" ? "Telebirr" : selectedProvider === "CBE" ? "CBE Birr" : "M-Pesa"} Prompt`
-                  }
-                  variant="gold"
-                  loading={status === "INITIATING" || status === "PENDING"}
-                  disabled={status === "INITIATING" || status === "PENDING"}
-                  onPress={handleInitiatePayment}
-                />
-              </View>
-            </>
-          )}
-        </Card>
+                {status === "WAITING" ? (
+                  <Button title="Check again" variant="gold" size="lg" onPress={handleCheckAgain} />
+                ) : (
+                  <Button
+                    title={
+                      status === "SENDING"
+                        ? "Sending request"
+                        : status === "PENDING"
+                          ? "Waiting for approval"
+                          : status === "FAILED"
+                            ? "Try again"
+                            : `Send ${providerLabel(provider)} request`
+                    }
+                    variant="gold"
+                    size="lg"
+                    loading={busy}
+                    disabled={busy}
+                    onPress={handleSend}
+                  />
+                )}
+              </>
+            )}
+          </ScrollView>
+        </View>
       </View>
     </Modal>
   );
@@ -262,137 +321,149 @@ export function PaymentSheetModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: tokens.colors.light.bgOverlay,
     justifyContent: "flex-end",
   },
-  sheetContent: {
-    margin: tokens.spacing.md,
-    gap: tokens.spacing.md,
-    backgroundColor: tokens.colors.light.bgCanvas,
-    borderColor: tokens.colors.light.borderStrong,
+  sheet: {
+    maxHeight: "92%",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingTop: 20,
   },
   headerRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: tokens.colors.light.contentPrimary,
-    letterSpacing: 0.3,
-  },
-  subtitle: {
-    fontSize: 11,
-    color: tokens.colors.light.contentSecondary,
-    marginTop: 2,
-  },
-  closeBtn: {
-    fontSize: 18,
-    color: tokens.colors.light.contentMuted,
-    padding: tokens.spacing.xs,
-  },
-  amountBox: {
-    backgroundColor: tokens.colors.light.bgRaised,
-    padding: tokens.spacing.md,
-    borderRadius: tokens.radii.md,
-    borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
     alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+  },
+  headerText: {
+    flex: 1,
     gap: 2,
   },
-  amountLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: tokens.colors.light.contentMuted,
-    letterSpacing: 1,
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
   },
-  amountHighlight: {
+  title: {
+    fontFamily: fontFamilies.displayStrong,
     fontSize: 24,
-    fontWeight: "800",
-    color: tokens.colors.light.contentPrimary,
-    fontVariant: ["tabular-nums"],
+    letterSpacing: -0.4,
   },
-  inputSectionLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: tokens.colors.light.contentMuted,
-    letterSpacing: 1,
-    marginTop: 2,
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: tokens.radii.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 36,
+    gap: 14,
+  },
+  amountCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    gap: 4,
+  },
+  amountLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.6,
+  },
+  amount: {
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 34,
+    letterSpacing: -0.6,
+  },
+  amountNote: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 13,
+  },
+  sectionLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    marginBottom: -4,
   },
   providerRow: {
     flexDirection: "row",
-    gap: tokens.spacing.xs,
+    gap: 8,
   },
-  providerCard: {
+  providerChip: {
     flex: 1,
-    paddingVertical: tokens.spacing.sm,
-    paddingHorizontal: tokens.spacing.xs,
-    backgroundColor: tokens.colors.light.bgRaised,
-    borderRadius: tokens.radii.md,
+    minHeight: 44,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
     alignItems: "center",
-    gap: 2,
+    justifyContent: "center",
   },
-  providerCardActive: {
-    backgroundColor: tokens.colors.light.bgSurface,
-    borderColor: tokens.colors.light.gold,
+  providerText: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 14,
   },
-  providerTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.colors.light.contentSecondary,
+  bold: {
+    fontFamily: fontFamilies.bodyBold,
   },
-  providerTitleActive: {
-    color: tokens.colors.light.gold,
+  hint: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
-  providerBadge: {
-    fontSize: 9,
-    color: tokens.colors.light.contentMuted,
-  },
-  hintBox: {
-    backgroundColor: tokens.colors.light.bgRaised,
-    padding: tokens.spacing.sm,
-    borderRadius: tokens.radii.sm,
-    borderLeftWidth: 3,
-    borderLeftColor: tokens.colors.light.gold,
-  },
-  hintText: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: tokens.colors.light.contentSecondary,
-  },
-  buttonStack: {
-    gap: tokens.spacing.xs,
-    marginTop: tokens.spacing.xs,
-  },
-  pendingBox: {
+  notice: {
     flexDirection: "row",
     alignItems: "center",
-    gap: tokens.spacing.sm,
-    padding: tokens.spacing.sm,
-    backgroundColor: tokens.colors.light.bgRaised,
-    borderRadius: tokens.radii.sm,
-    borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
   },
-  pendingText: {
-    fontSize: 11,
-    color: tokens.colors.light.contentSecondary,
+  noticeText: {
     flex: 1,
-    lineHeight: 16,
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 13,
+    lineHeight: 19,
   },
-  errorBox: {
-    padding: tokens.spacing.sm,
-    backgroundColor: tokens.colors.light.bgRaised,
-    borderRadius: tokens.radii.sm,
+  card: {
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: tokens.colors.light.danger,
+    padding: 16,
+    gap: 12,
   },
-  errorText: {
-    fontSize: 12,
-    color: tokens.colors.light.danger,
-    fontWeight: "600",
+  successRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  successIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  successText: {
+    flex: 1,
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 14,
+  },
+  detailRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 16,
+    paddingBottom: 10,
+  },
+  detailLabel: {
+    fontFamily: fontFamilies.body,
+    fontSize: 13,
+  },
+  detailValue: {
+    flexShrink: 1,
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13,
   },
 });

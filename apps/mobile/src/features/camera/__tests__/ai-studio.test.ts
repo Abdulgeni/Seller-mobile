@@ -39,7 +39,6 @@ describe("Loop 3: AI Photo Studio", () => {
       visible: true,
       imageUri: "file:///test.jpg",
       onClose: () => {},
-      onApply: () => {},
     });
     expect(element.props.visible).toBe(true);
     expect(element.props.imageUri).toBe("file:///test.jpg");

@@ -1,227 +1,120 @@
 import React, { useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import {
-  AIStudioService,
-} from "@repo/api";
-import {
-  AIStudioEnhanceResult,
-  StudioBackdropStyle,
-  StudioLightingPreset,
-} from "@repo/schemas";
-import { Button, hapticFeedback, tokens } from "@repo/ui";
+import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { fontFamilies, hapticFeedback, tokens } from "@repo/ui";
+import { useAppTheme } from "../theme/ThemeContext";
 
 export interface AIStudioLightboxModalProps {
   visible: boolean;
   imageUri: string | null;
   onClose: () => void;
-  onApply: (enhancedUri: string, result: AIStudioEnhanceResult) => void;
 }
 
-const BACKDROPS: { id: StudioBackdropStyle; label: string; desc: string }[] = [
-  { id: "clean_studio", label: "Clean Studio", desc: "Seamless white cyclorama with soft shadow" },
-  { id: "marble_slab", label: "Carrara Marble", desc: "Polished Italian stone with crisp reflections" },
-  { id: "warm_velvet", label: "Warm Velvet", desc: "Deep rich luxury texture with dramatic rim light" },
+export interface Backdrop {
+  id: string;
+  label: string;
+  /** Top and bottom colours of the surface the photo sits on. */
+  top: string;
+  bottom: string;
+}
+
+/** Surfaces to see a photo against. Only a preview: the photo itself is never changed. */
+export const BACKDROPS: readonly Backdrop[] = [
+  { id: "white", label: "White", top: "#FFFFFF", bottom: "#EDEAE3" },
+  { id: "ivory", label: "Ivory", top: "#F6F1E7", bottom: "#E4D9C3" },
+  { id: "stone", label: "Stone", top: "#D9D6CF", bottom: "#A9A59B" },
+  { id: "emerald", label: "Emerald", top: "#113528", bottom: "#061A14" },
 ];
 
-const LIGHTING: { id: StudioLightingPreset; label: string }[] = [
-  { id: "soft_ambient", label: "Soft Ambient" },
-  { id: "dramatic_spot", label: "Dramatic Spot" },
-  { id: "warm_golden", label: "Warm Golden" },
-];
-
-export function AIStudioLightboxModal({
-  visible,
-  imageUri,
-  onClose,
-  onApply,
-}: AIStudioLightboxModalProps): React.JSX.Element | null {
-  const [selectedBackdrop, setSelectedBackdrop] = useState<StudioBackdropStyle>("clean_studio");
-  const [selectedLighting, setSelectedLighting] = useState<StudioLightingPreset>("soft_ambient");
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [previewResult, setPreviewResult] = useState<AIStudioEnhanceResult | null>(null);
-  const [showOriginal, setShowOriginal] = useState(false);
+export function AIStudioLightboxModal({ visible, imageUri, onClose }: AIStudioLightboxModalProps): React.JSX.Element | null {
+  const { colors } = useAppTheme();
+  const [backdropId, setBackdropId] = useState<string>("white");
 
   if (!visible || !imageUri) {
     return null;
   }
 
-  const handleBackdropSelect = (id: StudioBackdropStyle) => {
-    hapticFeedback.selection();
-    setSelectedBackdrop(id);
-    setPreviewResult(null);
-  };
+  const backdrop = BACKDROPS.find((b) => b.id === backdropId) ?? BACKDROPS[0]!;
 
-  const handleLightingSelect = (id: StudioLightingPreset) => {
-    hapticFeedback.selection();
-    setSelectedLighting(id);
-    setPreviewResult(null);
-  };
-
-  const handleGenerate = async () => {
-    setIsProcessing(true);
-    hapticFeedback.buttonPress();
-    try {
-      const res = await AIStudioService.enhancePhoto({
-        sourceUri: imageUri,
-        backdrop: selectedBackdrop,
-        lighting: selectedLighting,
-        autoCrop: true,
-        shadowElevation: 4,
-      });
-      setPreviewResult(res);
-      hapticFeedback.success();
-    } catch {
-      hapticFeedback.warning();
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleApplyCommit = () => {
-    if (previewResult) {
-      hapticFeedback.success();
-      onApply(previewResult.enhancedUri, previewResult);
-      onClose();
-    }
-  };
-
-  // Determine mockup frame background styling
-  const getBackdropStyle = () => {
-    if (selectedBackdrop === "marble_slab") {
-      return styles.backdropMarble;
-    }
-    if (selectedBackdrop === "warm_velvet") {
-      return styles.backdropVelvet;
-    }
-    return styles.backdropClean;
+  const close = () => {
+    void hapticFeedback.selection();
+    onClose();
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}>
-        <View style={styles.sheetContainer}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.title}>✦ AI Studio Retouch</Text>
-              <Text style={styles.subtitle}>
-                Halal Market automated lighting & backdrop staging
-              </Text>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
+      <View style={[styles.overlay, { backgroundColor: colors.bgOverlay }]}>
+        <View style={[styles.sheet, { backgroundColor: colors.bgCanvas, borderColor: colors.borderSubtle }]}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <Text style={[styles.eyebrow, { color: colors.gold }]}>PHOTO</Text>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>Backdrop preview</Text>
             </View>
             <Pressable
-              onPress={() => {
-                hapticFeedback.selection();
-                onClose();
-              }}
-              style={styles.closeBtn}
+              onPress={close}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close preview"
+              style={[styles.closeBtn, { backgroundColor: colors.bgRaised }]}
             >
-              <Text style={styles.closeText}>✕</Text>
+              <Ionicons name="close" size={18} color={colors.textPrimary} />
             </Pressable>
           </View>
 
-          {/* Staging Canvas Preview */}
-          <View style={[styles.canvasFrame, getBackdropStyle()]}>
+          <View style={[styles.stage, { backgroundColor: backdrop.bottom, borderColor: colors.borderSubtle }]}>
+            <View style={[styles.stageTop, { backgroundColor: backdrop.top }]} />
             <Image
               source={{ uri: imageUri }}
-              style={[
-                styles.productImage,
-                previewResult && !showOriginal ? styles.enhancedShadow : null,
-              ]}
+              style={styles.photo}
               resizeMode="contain"
+              accessibilityLabel={`Product photo on a ${backdrop.label.toLowerCase()} backdrop`}
             />
-
-            {previewResult && (
-              <Pressable
-                onPressIn={() => setShowOriginal(true)}
-                onPressOut={() => setShowOriginal(false)}
-                style={styles.compareBadge}
-              >
-                <Text style={styles.compareText}>
-                  {showOriginal ? "Showing Original" : "Hold to Compare"}
-                </Text>
-              </Pressable>
-            )}
-
-            {isProcessing && (
-              <View style={styles.processingCover}>
-                <ActivityIndicator size="large" color={tokens.colors.light.accent} />
-                <Text style={styles.processingText}>Segmenting subject & staging scene...</Text>
-              </View>
-            )}
           </View>
 
-          {/* Backdrop Style Selector */}
-          <Text style={styles.sectionHeading}>Backdrop Environment</Text>
-          <View style={styles.optionsRow}>
-            {BACKDROPS.map((b) => (
-              <Pressable
-                key={b.id}
-                onPress={() => handleBackdropSelect(b.id)}
-                style={[
-                  styles.optionChip,
-                  selectedBackdrop === b.id && styles.optionChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.optionChipText,
-                    selectedBackdrop === b.id && styles.optionChipTextActive,
-                  ]}
+          <View style={styles.swatches}>
+            {BACKDROPS.map((b) => {
+              const selected = b.id === backdrop.id;
+              return (
+                <Pressable
+                  key={b.id}
+                  onPress={() => {
+                    void hapticFeedback.selection();
+                    setBackdropId(b.id);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${b.label} backdrop`}
+                  style={styles.swatchItem}
                 >
-                  {b.label}
-                </Text>
-              </Pressable>
-            ))}
+                  <View
+                    style={[
+                      styles.swatch,
+                      { backgroundColor: b.top, borderColor: selected ? colors.gold : colors.borderStrong },
+                      selected ? styles.swatchSelected : null,
+                    ]}
+                  >
+                    <View style={[styles.swatchBottom, { backgroundColor: b.bottom }]} />
+                  </View>
+                  <Text
+                    style={[
+                      styles.swatchLabel,
+                      { color: selected ? colors.textPrimary : colors.textSecondary },
+                      selected ? styles.bold : null,
+                    ]}
+                  >
+                    {b.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
 
-          {/* Lighting Selector */}
-          <Text style={styles.sectionHeading}>Lighting Mood</Text>
-          <View style={styles.optionsRow}>
-            {LIGHTING.map((l) => (
-              <Pressable
-                key={l.id}
-                onPress={() => handleLightingSelect(l.id)}
-                style={[
-                  styles.optionChip,
-                  selectedLighting === l.id && styles.optionChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.optionChipText,
-                    selectedLighting === l.id && styles.optionChipTextActive,
-                  ]}
-                >
-                  {l.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* Action Row */}
-          <View style={styles.footerRow}>
-            {previewResult ? (
-              <Button
-                title="Save & Apply to Product"
-                variant="primary"
-                onPress={handleApplyCommit}
-              />
-            ) : (
-              <Button
-                title={isProcessing ? "Processing..." : "Generate Preview"}
-                variant="primary"
-                loading={isProcessing}
-                onPress={handleGenerate}
-              />
-            )}
+          <View style={[styles.note, { backgroundColor: colors.bgRaised }]}>
+            <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+            <Text style={[styles.noteText, { color: colors.textSecondary }]}>
+              This only shows how your photo looks against each backdrop. The photo itself is not changed. For the
+              cleanest cover, shoot on a plain surface in daylight.
+            </Text>
           </View>
         </View>
       </View>
@@ -232,135 +125,105 @@ export function AIStudioLightboxModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: tokens.colors.light.bgOverlay,
     justifyContent: "flex-end",
   },
-  sheetContainer: {
-    backgroundColor: tokens.colors.light.bgCanvas,
-    borderTopLeftRadius: tokens.radii.xl,
-    borderTopRightRadius: tokens.radii.xl,
-    padding: tokens.spacing.lg,
-    maxHeight: "90%",
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    padding: 20,
+    paddingBottom: 34,
+    gap: 16,
   },
-  header: {
+  headerRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: tokens.spacing.md,
+    justifyContent: "space-between",
+  },
+  headerText: {
+    flex: 1,
+    gap: 2,
+  },
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
   },
   title: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    letterSpacing: 0.5,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: tokens.colors.light.contentSecondary,
-    marginTop: 2,
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 24,
+    letterSpacing: -0.4,
   },
   closeBtn: {
-    padding: tokens.spacing.xs,
-  },
-  closeText: {
-    fontSize: 18,
-    color: tokens.colors.light.contentSecondary,
-  },
-  canvasFrame: {
-    height: 220,
-    width: "100%",
-    borderRadius: tokens.radii.lg,
-    borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-    position: "relative",
-    marginBottom: tokens.spacing.md,
-  },
-  backdropClean: {
-    backgroundColor: tokens.colors.light.bgRaised,
-  },
-  backdropMarble: {
-    backgroundColor: tokens.colors.light.bgSurface,
-  },
-  backdropVelvet: {
-    backgroundColor: tokens.colors.light.contentPrimary,
-  },
-  productImage: {
-    width: "75%",
-    height: "75%",
-  },
-  enhancedShadow: {
-    shadowColor: tokens.colors.light.accent,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-  },
-  compareBadge: {
-    position: "absolute",
-    bottom: tokens.spacing.sm,
-    right: tokens.spacing.sm,
-    backgroundColor: tokens.colors.light.bgRaised,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
+    width: 36,
+    height: 36,
     borderRadius: tokens.radii.full,
-    borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
-  },
-  compareText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
-  },
-  processingCover: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: tokens.colors.light.bgOverlay,
     alignItems: "center",
     justifyContent: "center",
-    gap: tokens.spacing.sm,
   },
-  processingText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: tokens.colors.light.surface,
-  },
-  sectionHeading: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: tokens.colors.light.contentSecondary,
-    marginBottom: tokens.spacing.xs,
-    marginTop: tokens.spacing.xs,
-  },
-  optionsRow: {
-    flexDirection: "row",
-    gap: tokens.spacing.xs,
-    marginBottom: tokens.spacing.sm,
-  },
-  optionChip: {
-    flex: 1,
-    paddingVertical: tokens.spacing.sm,
-    paddingHorizontal: tokens.spacing.xs,
-    borderRadius: tokens.radii.md,
-    backgroundColor: tokens.colors.light.bgRaised,
+  stage: {
+    aspectRatio: 1,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
+    overflow: "hidden",
     alignItems: "center",
+    justifyContent: "center",
   },
-  optionChipActive: {
-    borderColor: tokens.colors.light.accent,
-    backgroundColor: tokens.colors.light.bgSurface,
+  stageTop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: "62%",
   },
-  optionChipText: {
-    fontSize: 11,
-    fontWeight: "500",
-    color: tokens.colors.light.contentSecondary,
+  photo: {
+    width: "78%",
+    height: "78%",
   },
-  optionChipTextActive: {
-    color: tokens.colors.light.accent,
-    fontWeight: "700",
+  swatches: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
-  footerRow: {
-    marginTop: tokens.spacing.md,
+  swatchItem: {
+    alignItems: "center",
+    gap: 6,
+    minWidth: 64,
+  },
+  swatch: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  swatchSelected: {
+    borderWidth: 2.5,
+  },
+  swatchBottom: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "40%",
+  },
+  swatchLabel: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 12,
+  },
+  bold: {
+    fontFamily: fontFamilies.bodyBold,
+  },
+  note: {
+    flexDirection: "row",
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+  },
+  noteText: {
+    flex: 1,
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
 });

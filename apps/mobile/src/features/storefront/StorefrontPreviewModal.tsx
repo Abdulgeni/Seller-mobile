@@ -1,21 +1,12 @@
-import React, { useState } from "react";
+import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  FlatList,
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { defaultApiClient, queryKeys } from "@repo/api";
 import type { Product } from "@repo/schemas";
-import { Badge, Button, hapticFeedback, tokens } from "@repo/ui";
+import { fontFamilies, hapticFeedback, tokens } from "@repo/ui";
+import { formatPrice } from "../products/catalogueFormat";
 import { useAppTheme } from "../theme/ThemeContext";
 
 export interface StorefrontPreviewModalProps {
@@ -23,15 +14,21 @@ export interface StorefrontPreviewModalProps {
   onClose: () => void;
 }
 
-export function StorefrontPreviewModal({
-  visible,
-  onClose,
-}: StorefrontPreviewModalProps): React.JSX.Element | null {
+export const PREVIEW_LIMIT = 20;
+
+/** The line under the store name: how many pieces buyers can see, and how many are shown here. */
+export function storefrontSummary(products: readonly Pick<Product, "inStock">[], limit = PREVIEW_LIMIT): string {
+  if (products.length === 0) return "No products yet";
+  const available = products.filter((p) => p.inStock).length;
+  const base = `${products.length} ${products.length === 1 ? "piece" : "pieces"} \u00B7 ${available} in stock`;
+  return products.length > limit ? `${base} \u00B7 showing the first ${limit}` : base;
+}
+
+export function StorefrontPreviewModal({ visible, onClose }: StorefrontPreviewModalProps): React.JSX.Element | null {
   const insets = useSafeAreaInsets();
   const { isDark, colors } = useAppTheme();
-  const [cartItems, setCartItems] = useState<Product[]>([]);
 
-  const { data: products = [] } = useQuery({
+  const { data: products = [], isLoading } = useQuery({
     queryKey: queryKeys.products.list(),
     queryFn: () => defaultApiClient.getProducts(),
     enabled: visible,
@@ -41,182 +38,100 @@ export function StorefrontPreviewModal({
     return null;
   }
 
-  const handleAddToCart = (product: Product) => {
-    hapticFeedback.selection();
-    setCartItems((prev) => [...prev, product]);
+  const close = () => {
+    void hapticFeedback.buttonPress();
+    onClose();
   };
 
-  const cartTotal = cartItems.reduce((sum, item) => sum + item.price, 0);
+  const cardEdge = isDark ? "rgba(212, 175, 106, 0.18)" : "rgba(142, 106, 40, 0.14)";
 
-  const handleSimulateCheckout = () => {
-    hapticFeedback.success();
-    // Reset cart after simulated checkout
-    setCartItems([]);
+  const header = (
+    <View style={styles.storeHeader}>
+      <View style={[styles.emblem, { backgroundColor: colors.goldSubtle, borderColor: colors.gold }]}>
+        <Text style={[styles.emblemText, { color: colors.gold }]}>{"\u06DE"}</Text>
+      </View>
+      <Text style={[styles.storeName, { color: colors.textPrimary }]}>Your store</Text>
+      <Text style={[styles.storeSummary, { color: colors.textSecondary }]}>{storefrontSummary(products)}</Text>
+    </View>
+  );
+
+  const renderItem = ({ item }: { item: Product }) => {
+    const cover = item.images.find((i) => i.isCover) ?? item.images[0];
+    const uri = cover?.thumbnailUri ?? cover?.uri;
+    return (
+      <View style={[styles.card, { backgroundColor: colors.bgSurface, borderColor: cardEdge }]}>
+        <View style={[styles.imageWrap, { backgroundColor: colors.bgRaised }]}>
+          {uri ? (
+            <Image source={{ uri }} style={styles.image} resizeMode="cover" accessibilityLabel={item.title} />
+          ) : (
+            <Text style={[styles.placeholder, { color: colors.gold }]}>{"\u06DE"}</Text>
+          )}
+          {!item.inStock ? (
+            <View style={[styles.soldOut, { backgroundColor: colors.bgCanvas }]}>
+              <Text style={[styles.soldOutText, { color: colors.textPrimary }]}>SOLD OUT</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.cardBody}>
+          <Text style={[styles.category, { color: colors.textTertiary }]} numberOfLines={1}>
+            {item.category.toUpperCase()}
+          </Text>
+          <Text style={[styles.productTitle, { color: colors.textPrimary }]} numberOfLines={2}>
+            {item.title}
+          </Text>
+          <Text style={[styles.price, { color: colors.gold }]}>{formatPrice(item.currency, item.price)}</Text>
+        </View>
+      </View>
+    );
   };
-
-  const topInset = Math.max(insets.top, 16);
-  const bottomInset = Math.max(insets.bottom, 16);
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.container, { paddingTop: topInset, backgroundColor: colors.bgCanvas }]}>
-        {/* Luxury Top Bar with prominent Back / Exit button */}
-        <View style={[styles.topNavigation, { backgroundColor: colors.bgSurface, borderBottomColor: colors.borderSubtle }]}>
-          <TouchableOpacity
+    <Modal visible={visible} animationType="slide" onRequestClose={close}>
+      <View style={[styles.container, { paddingTop: Math.max(insets.top, 16), backgroundColor: colors.bgCanvas }]}>
+        <View style={[styles.topBar, { borderBottomColor: colors.borderSubtle }]}>
+          <Pressable
+            onPress={close}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Back to Halal Market"
-            onPress={() => {
-              hapticFeedback.buttonPress();
-              onClose();
-            }}
-            style={[styles.backButton, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.2)" : "#02241C", borderColor: colors.gold }]}
-            activeOpacity={0.8}
+            style={[styles.backBtn, { backgroundColor: colors.bgRaised }]}
           >
-            <Ionicons name="arrow-back" size={17} color={colors.gold} />
-            <Text style={[styles.backButtonText, { color: colors.gold }]}>Back to Market</Text>
-          </TouchableOpacity>
-
-          <View style={styles.topHeaderCenter}>
-            <Text style={[styles.storeTitle, { color: colors.textPrimary }]}>HALAL MARKET</Text>
-            <Text style={[styles.storeSubtitle, { color: colors.gold }]}>CERTIFIED PURE · BUYER VIEW</Text>
+            <Ionicons name="arrow-back" size={18} color={colors.textPrimary} />
+          </Pressable>
+          <View style={styles.topText}>
+            <Text style={[styles.eyebrow, { color: colors.gold }]}>BUYER VIEW</Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>Store preview</Text>
           </View>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Close Storefront Preview"
-            onPress={() => {
-              hapticFeedback.buttonPress();
-              onClose();
-            }}
-            style={[styles.closeIconButton, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}
-          >
-            <Ionicons name="close" size={20} color={colors.textPrimary} />
-          </TouchableOpacity>
+          <View style={styles.backBtn} />
         </View>
 
-        {/* Live Customer Preview Indicator Pill */}
-        <View
-          style={[
-            styles.previewModeBanner,
-            {
-              backgroundColor: isDark ? "rgba(63, 191, 143, 0.12)" : "#E3EFE8",
-              borderBottomColor: colors.borderSubtle,
-            },
-          ]}
-        >
-          <View style={[styles.liveIndicatorDot, { backgroundColor: colors.accent }]} />
-          <Text style={[styles.previewModeText, { color: colors.accent }]}>
-            BUYER PERSPECTIVE · 100% Halal Verified · Telebirr & CBE Birr Active
+        <View style={[styles.banner, { backgroundColor: colors.goldSubtle }]}>
+          <Ionicons name="eye-outline" size={15} color={colors.gold} />
+          <Text style={[styles.bannerText, { color: colors.textPrimary }]}>
+            This is how buyers see your catalogue. Nothing here can be bought.
           </Text>
         </View>
 
-        {/* Store Profile Header */}
-        <View style={[styles.storeHeader, { backgroundColor: colors.bgSurface, borderBottomColor: colors.borderSubtle }]}>
-          <View style={[styles.storeAvatar, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2", borderColor: colors.gold }]}>
-            <Text style={[styles.avatarText, { color: colors.gold }]}>۞</Text>
+        {isLoading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.gold} />
           </View>
-          <View style={styles.storeMeta}>
-            <Text style={[styles.storeName, { color: colors.textPrimary }]}>Halal Market Addis Ababa</Text>
-            <Text style={[styles.storeBio, { color: colors.textSecondary }]}>
-              100% Certified Halal meats, organic pantry essentials, modest fashion, attar perfumery & specialty dates
-            </Text>
-            <View style={styles.storeBadges}>
-              <Badge label="100% HALAL CERTIFIED" variant="success" size="sm" />
-              <Badge label="SAME-DAY DISPATCH" variant="warning" size="sm" />
-            </View>
-          </View>
-        </View>
-
-        {/* Product Catalog Grid */}
-        <FlatList
-          data={products.slice(0, 20)}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          contentContainerStyle={[
-            styles.catalogGrid,
-            { paddingBottom: cartItems.length > 0 ? 140 : 80 },
-          ]}
-          columnWrapperStyle={styles.columnWrapper}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => {
-            const cover = item.images.find((i) => i.isCover) ?? item.images[0];
-            const uri = cover?.thumbnailUri ?? cover?.uri;
-
-            return (
-              <View
-                style={[
-                  styles.productCard,
-                  {
-                    backgroundColor: colors.bgSurface,
-                    borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
-                  },
-                ]}
-              >
-                {uri ? (
-                  <Image source={{ uri }} style={styles.cardImage} resizeMode="cover" />
-                ) : (
-                  <View style={[styles.placeholderImage, { backgroundColor: colors.bgRaised }]}>
-                    <Ionicons name="sparkles" size={28} color={colors.gold} />
-                  </View>
-                )}
-                <View style={styles.cardBody}>
-                  <Text style={[styles.productCategory, { color: colors.textTertiary }]}>{item.category}</Text>
-                  <Text style={[styles.productTitle, { color: colors.textPrimary }]} numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                  <Text style={[styles.productPrice, { color: colors.gold }]}>
-                    {item.currency} {item.price.toLocaleString()}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => handleAddToCart(item)}
-                    style={[styles.addToBagBtn, { borderColor: colors.gold, backgroundColor: isDark ? "rgba(212, 175, 106, 0.1)" : "#FBF4E4" }]}
-                  >
-                    <Ionicons name="bag-add-outline" size={13} color={colors.gold} />
-                    <Text style={[styles.addToBagBtnText, { color: colors.gold }]}>Add to Bag</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            );
-          }}
-        />
-
-        {/* Floating Buyer Cart & Checkout Bar */}
-        {cartItems.length > 0 && (
-          <View
-            style={[
-              styles.floatingCartBar,
-              {
-                bottom: bottomInset,
-                backgroundColor: isDark ? "rgba(11, 42, 33, 0.96)" : "#061A14",
-                borderColor: colors.gold,
-              },
-            ]}
-          >
-            <View style={styles.cartInfo}>
-              <Text style={styles.cartCountBadge}>
-                {cartItems.length} {cartItems.length === 1 ? "Item" : "Items"} in Bag
+        ) : (
+          <FlatList
+            data={products.slice(0, PREVIEW_LIMIT)}
+            keyExtractor={(item) => item.id}
+            numColumns={2}
+            ListHeaderComponent={header}
+            ListEmptyComponent={
+              <Text style={[styles.empty, { color: colors.textSecondary }]}>
+                Add a product and it will show here the way buyers see it.
               </Text>
-              <Text style={[styles.cartPriceTotal, { color: colors.gold }]}>
-                ETB {cartTotal.toLocaleString()}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Simulate Customer Checkout"
-              onPress={handleSimulateCheckout}
-              style={[styles.checkoutButton, { backgroundColor: colors.gold }]}
-            >
-              <Ionicons name="card-outline" size={16} color={isDark ? "#061A14" : "#FFFFFF"} />
-              <Text style={[styles.checkoutButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
-                Instant Checkout
-              </Text>
-            </TouchableOpacity>
-          </View>
+            }
+            renderItem={renderItem}
+            columnWrapperStyle={styles.column}
+            contentContainerStyle={[styles.grid, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
+            showsVerticalScrollIndicator={false}
+          />
         )}
       </View>
     </Modal>
@@ -227,212 +142,144 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  topNavigation: {
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
     borderBottomWidth: 1,
   },
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  backBtn: {
+    width: 40,
+    height: 40,
     borderRadius: tokens.radii.full,
-    gap: 6,
-    borderWidth: 1,
-  },
-  backButtonText: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-  },
-  topHeaderCenter: {
-    alignItems: "center",
-  },
-  storeTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  storeSubtitle: {
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  closeIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-  },
-  previewModeBanner: {
-    borderBottomWidth: 1,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  liveIndicatorDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  previewModeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
-  storeHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: tokens.spacing.md,
-    borderBottomWidth: 1,
-    gap: tokens.spacing.md,
-  },
-  storeAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: tokens.radii.lg,
-    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: {
-    fontSize: 22,
-    fontWeight: "800",
-  },
-  storeMeta: {
-    flex: 1,
-  },
-  storeName: {
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  storeBio: {
-    fontSize: 11,
-    marginVertical: 2,
-    lineHeight: 15,
-  },
-  storeBadges: {
-    flexDirection: "row",
-    gap: tokens.spacing.xs,
-    marginTop: 3,
-  },
-  catalogGrid: {
-    padding: tokens.spacing.sm,
-  },
-  columnWrapper: {
-    gap: tokens.spacing.sm,
-  },
-  productCard: {
-    flex: 1,
-    marginBottom: tokens.spacing.sm,
-    overflow: "hidden",
-    borderRadius: 16,
-    borderWidth: 1,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  cardImage: {
-    width: "100%",
-    height: 130,
-  },
-  placeholderImage: {
-    width: "100%",
-    height: 130,
+  topText: {
     alignItems: "center",
-    justifyContent: "center",
-  },
-  cardBody: {
-    padding: tokens.spacing.sm,
-    gap: tokens.spacing.xs,
-  },
-  productCategory: {
-    fontSize: 10,
-    textTransform: "uppercase",
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  productTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    minHeight: 32,
-  },
-  productPrice: {
-    fontSize: 14,
-    fontWeight: "800",
-    fontVariant: ["tabular-nums"],
-  },
-  addToBagBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 7,
-    borderRadius: tokens.radii.full,
-    borderWidth: 1,
-    gap: 4,
-    marginTop: 2,
-  },
-  addToBagBtnText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  floatingCartBar: {
-    position: "absolute",
-    left: tokens.spacing.md,
-    right: tokens.spacing.md,
-    borderRadius: 20,
-    padding: tokens.spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderWidth: 1.5,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.35,
-        shadowRadius: 18,
-      },
-      android: {
-        elevation: 16,
-      },
-      default: {},
-    }),
-  },
-  cartInfo: {
     gap: 2,
   },
-  cartCountBadge: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#B9B19F",
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
   },
-  cartPriceTotal: {
-    fontSize: 16,
-    fontWeight: "800",
-    fontVariant: ["tabular-nums"],
+  title: {
+    fontFamily: fontFamilies.display,
+    fontSize: 19,
   },
-  checkoutButton: {
+  banner: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 10,
-    borderRadius: tokens.radii.full,
-    gap: 6,
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
   },
-  checkoutButtonText: {
+  bannerText: {
+    flex: 1,
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12.5,
+  },
+  loading: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  grid: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    gap: 12,
+  },
+  column: {
+    gap: 12,
+  },
+  storeHeader: {
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 20,
+  },
+  emblem: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emblemText: {
+    fontSize: 30,
+    lineHeight: 36,
+  },
+  storeName: {
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 26,
+    letterSpacing: -0.4,
+  },
+  storeSummary: {
+    fontFamily: fontFamilies.body,
     fontSize: 13,
-    fontWeight: "700",
+  },
+  card: {
+    flex: 1,
+    maxWidth: "48.4%",
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  imageWrap: {
+    aspectRatio: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  image: {
+    width: "100%",
+    height: "100%",
+  },
+  placeholder: {
+    fontSize: 34,
+    lineHeight: 42,
+  },
+  soldOut: {
+    position: "absolute",
+    top: 10,
+    left: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: tokens.radii.full,
+  },
+  soldOutText: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 9.5,
+    letterSpacing: 1,
+  },
+  cardBody: {
+    padding: 12,
+    gap: 4,
+  },
+  category: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 9.5,
+    letterSpacing: 1.1,
+  },
+  productTitle: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13.5,
+    lineHeight: 18,
+  },
+  price: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
+    marginTop: 2,
+  },
+  empty: {
+    fontFamily: fontFamilies.body,
+    fontSize: 13.5,
+    textAlign: "center",
+    paddingVertical: 24,
   },
 });

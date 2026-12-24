@@ -113,31 +113,28 @@ export class PaymentService {
     }
   }
 
-  formatReceiptText(tx: PaymentTransaction): string {
+  /** Plain-text receipt for sharing. In demo mode it says plainly that no money moved. */
+  formatReceiptText(tx: PaymentTransaction, options: { demo?: boolean } = {}): string {
     const channelName =
       tx.provider === "CBE"
-        ? "CBE Birr / Commercial Bank of Ethiopia"
+        ? "CBE Birr (Commercial Bank of Ethiopia)"
         : tx.provider === "MPESA"
-          ? "Safaricom M-Pesa Ethiopia"
+          ? "M-Pesa (Safaricom Ethiopia)"
           : "Telebirr (Ethio Telecom)";
+    const status = tx.state === "SUCCESS" ? "Paid" : tx.state;
 
     return [
-      "================================================",
-      "          ATELIER HABESHA · ADDIS ABABA",
-      "           OFFICIAL TRANSACTION RECEIPT",
-      "================================================",
-      `Receipt No:       ${tx.receiptNumber ?? tx.checkoutRequestId}`,
-      `Order ID:         ${tx.orderId}`,
-      `Channel:          ${channelName}`,
-      `Date & Time:      ${new Date(tx.completedAt ?? tx.initiatedAt).toLocaleString()}`,
-      `Customer Account: ${tx.customerPhone}`,
-      `Amount Settled:   ${tx.currency} ${tx.amount.toLocaleString()}`,
-      `Payment Status:   ${tx.state} (CONFIRMED)`,
-      `Provider Ref:     ${tx.providerReference ?? tx.checkoutRequestId}`,
-      "------------------------------------------------",
-      "Settled via National Payment Switch · Addis Ababa",
-      "Thank you for supporting authentic Ethiopian artisans!",
-      "================================================",
+      "HALAL MARKET - TRANSACTION RECEIPT",
+      ...(options.demo ? ["DEMO - no money was moved"] : []),
+      "",
+      `Receipt no:  ${tx.receiptNumber ?? tx.checkoutRequestId}`,
+      `Order:       ${tx.orderId}`,
+      `Paid with:   ${channelName}`,
+      `Date:        ${new Date(tx.completedAt ?? tx.initiatedAt).toLocaleString()}`,
+      `Phone:       ${tx.customerPhone}`,
+      `Amount:      ${tx.currency} ${tx.amount.toLocaleString()}`,
+      `Status:      ${status}`,
+      `Reference:   ${tx.providerReference ?? tx.checkoutRequestId}`,
     ].join("\n");
   }
 }

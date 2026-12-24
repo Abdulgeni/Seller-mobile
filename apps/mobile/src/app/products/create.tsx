@@ -405,7 +405,7 @@ export default function CreateProductScreen(): React.JSX.Element {
                   {Math.round(item.fileSizeBytes / 1024)} KB {"\u00B7"} {item.width}{"\u00D7"}{item.height}
                 </Text>
                 <View style={styles.photoActions}>
-                  {photoAction("Studio", "sparkles-outline", () => setAiStudioPhoto({ uri: item.uri, id: item.id }))}
+                  {photoAction("Backdrop", "image-outline", () => setAiStudioPhoto({ uri: item.uri, id: item.id }))}
                   {!item.isCover && photoAction("Cover", "star-outline", () => handleSetCover(item.id))}
                   {photoAction("Remove", "trash-outline", () => handleRemovePhoto(item.id), "danger")}
                 </View>
@@ -561,15 +561,6 @@ export default function CreateProductScreen(): React.JSX.Element {
         visible={!!aiStudioPhoto}
         imageUri={aiStudioPhoto?.uri ?? null}
         onClose={() => setAiStudioPhoto(null)}
-        onApply={(enhancedUri) => {
-          setPhotos((prev) =>
-            prev.map((p) =>
-              p.id === aiStudioPhoto?.id
-                ? { ...p, uri: enhancedUri, thumbnailUri: enhancedUri }
-                : p
-            )
-          );
-        }}
       />
     </ScrollView>
   );

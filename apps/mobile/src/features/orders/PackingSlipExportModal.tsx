@@ -1,16 +1,11 @@
 import React from "react";
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { type Order } from "@repo/schemas";
-import { Badge, Button, Card, hapticFeedback, tokens } from "@repo/ui";
+import { Button, fontFamilies, hapticFeedback, tokens } from "@repo/ui";
+import { statusTitle } from "./orderDetailFormat";
+import { packingSlipText, unitCount } from "./sheetFormat";
+import { useAppTheme } from "../theme/ThemeContext";
 
 export interface PackingSlipExportModalProps {
   order: Order;
@@ -18,161 +13,121 @@ export interface PackingSlipExportModalProps {
   onClose: () => void;
 }
 
-export function PackingSlipExportModal({
-  order,
-  visible,
-  onClose,
-}: PackingSlipExportModalProps): React.JSX.Element | null {
+// The slip is a paper document, so it keeps the Ivory palette in day and night.
+const paper = tokens.colors.light;
+
+export function PackingSlipExportModal({ order, visible, onClose }: PackingSlipExportModalProps): React.JSX.Element | null {
+  const { colors } = useAppTheme();
+
   if (!visible) {
     return null;
   }
 
-  const handleShareSlip = async () => {
-    hapticFeedback.selection();
+  const units = unitCount(order);
+
+  const handleShare = async () => {
+    void hapticFeedback.selection();
     try {
-      const itemsList = order.items
-        .map(
-          (item, idx) =>
-            `${idx + 1}. [${item.sku}] ${item.productTitle} x${item.quantity} - ${order.currency} ${item.subtotal.toLocaleString()}`
-        )
-        .join("\n");
-
-      const packingSlipContent = [
-        "================================================",
-        "          HALAL MARKET · ADDIS ABABA",
-        "        OFFICIAL DISPATCH PACKING SLIP",
-        "================================================",
-        `Order Number:   ${order.orderNumber}`,
-        `Order Date:     ${new Date(order.createdAt).toLocaleDateString()}`,
-        `Status:         ${order.status}`,
-        "------------------------------------------------",
-        "DELIVERY DESTINATION:",
-        `Recipient:      ${order.customer.name}`,
-        `Contact Phone:  ${order.customer.phone}`,
-        `Address:        ${order.customer.shippingAddress}`,
-        "------------------------------------------------",
-        "PACKAGE CONTENTS:",
-        itemsList,
-        "------------------------------------------------",
-        `Total Items:    ${order.items.reduce((acc, i) => acc + i.quantity, 0)} units`,
-        `Declared Value: ${order.currency} ${order.total.toLocaleString()}`,
-        "================================================",
-        "Dispatched via Halal Market Secure Fulfillment Addis Ababa",
-        "Verification Hash: ETH-HLM-" + order.id.slice(-8).toUpperCase(),
-        "================================================",
-      ].join("\n");
-
-      await Share.share({
-        title: `Packing Slip - ${order.orderNumber}`,
-        message: packingSlipContent,
-      });
-      hapticFeedback.success();
+      await Share.share({ title: `Packing slip - ${order.orderNumber}`, message: packingSlipText(order) });
     } catch {
-      Alert.alert("Export Error", "Could not complete packing slip export.");
+      Alert.alert("Couldn't share", "The packing slip could not be shared. Try again.");
     }
   };
 
-  const totalQuantity = order.items.reduce((acc, i) => acc + i.quantity, 0);
+  const close = () => {
+    void hapticFeedback.selection();
+    onClose();
+  };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.backdrop}>
-        <View style={styles.sheetContainer}>
-          {/* Top Bar */}
-          <View style={styles.headerBar}>
-            <Text style={styles.headerTitle}>OFFICIAL PACKING SLIP</Text>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
+      <View style={[styles.backdrop, { backgroundColor: colors.bgOverlay }]}>
+        <View style={[styles.sheet, { backgroundColor: colors.bgCanvas, borderColor: colors.borderSubtle }]}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <Text style={[styles.eyebrow, { color: colors.gold }]}>{statusTitle(order.status).toUpperCase()}</Text>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>Packing slip</Text>
+            </View>
             <Pressable
-              onPress={() => {
-                hapticFeedback.selection();
-                onClose();
-              }}
-              style={styles.closeBtn}
+              onPress={close}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close packing slip"
+              style={[styles.closeBtn, { backgroundColor: colors.bgRaised }]}
             >
-              <Text style={styles.closeText}>✕</Text>
+              <Ionicons name="close" size={18} color={colors.textPrimary} />
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.scrollContent}>
-            {/* Printable Document Sheet */}
-            <Card style={styles.slipCard}>
-              {/* Slip Header */}
-              <View style={styles.slipBranding}>
-                <Text style={styles.atelierWordmark}>۞ HALAL MARKET ۞</Text>
-                <Text style={styles.slipDocTitle}>DISPATCH & PACKING NOTE</Text>
-                <Text style={styles.slipDocSubtitle}>Addis Ababa Fulfillment Center</Text>
+          <ScrollView contentContainerStyle={styles.content}>
+            <View style={[styles.paper, { backgroundColor: paper.bgSurface, borderColor: paper.borderStrong }]}>
+              <View style={styles.brandRow}>
+                <Text style={[styles.brand, { color: paper.gold }]}>{"\u06DE"} HALAL MARKET</Text>
+                <Text style={[styles.docTitle, { color: paper.textSecondary }]}>PACKING SLIP</Text>
               </View>
 
-              <View style={styles.divider} />
+              <View style={[styles.rule, { backgroundColor: paper.borderSubtle }]} />
 
-              {/* Order & Recipient Metadata */}
               <View style={styles.metaRow}>
                 <View style={styles.metaCol}>
-                  <Text style={styles.metaLabel}>ORDER NUMBER</Text>
-                  <Text style={styles.metaValue}>{order.orderNumber}</Text>
+                  <Text style={[styles.metaLabel, { color: paper.textTertiary }]}>ORDER</Text>
+                  <Text style={[styles.metaValue, { color: paper.textPrimary }]}>{order.orderNumber}</Text>
                 </View>
-                <View style={styles.metaColRight}>
-                  <Text style={styles.metaLabel}>ORDER DATE</Text>
-                  <Text style={styles.metaValue}>
+                <View style={[styles.metaCol, styles.metaRight]}>
+                  <Text style={[styles.metaLabel, { color: paper.textTertiary }]}>DATE</Text>
+                  <Text style={[styles.metaValue, { color: paper.textPrimary }]}>
                     {new Date(order.createdAt).toLocaleDateString()}
                   </Text>
                 </View>
               </View>
 
-              <View style={styles.addressBox}>
-                <Text style={styles.metaLabel}>SHIP TO</Text>
-                <Text style={styles.recipientName}>{order.customer.name}</Text>
-                <Text style={styles.recipientDetail}>📞 {order.customer.phone}</Text>
-                <Text style={styles.recipientDetail}>📍 {order.customer.shippingAddress}</Text>
+              <View style={[styles.shipTo, { backgroundColor: paper.bgRaised }]}>
+                <Text style={[styles.metaLabel, { color: paper.textTertiary }]}>SHIP TO</Text>
+                <Text style={[styles.recipient, { color: paper.textPrimary }]}>{order.customer.name}</Text>
+                <View style={styles.contactRow}>
+                  <Ionicons name="call-outline" size={13} color={paper.textSecondary} />
+                  <Text style={[styles.contact, { color: paper.textSecondary }]}>{order.customer.phone}</Text>
+                </View>
+                <View style={styles.contactRow}>
+                  <Ionicons name="location-outline" size={13} color={paper.textSecondary} />
+                  <Text style={[styles.contact, { color: paper.textSecondary }]}>{order.customer.shippingAddress}</Text>
+                </View>
               </View>
 
-              <View style={styles.divider} />
-
-              {/* Items Table */}
-              <Text style={styles.tableHeading}>MANIFESTED ITEMS ({totalQuantity} PCS)</Text>
-              {order.items.map((item, idx) => (
-                <View key={item.id} style={styles.itemRow}>
-                  <Text style={styles.itemIndex}>{idx + 1}.</Text>
-                  <View style={styles.itemMeta}>
-                    <Text style={styles.itemTitle}>{item.productTitle}</Text>
-                    <Text style={styles.itemSku}>SKU: {item.sku}</Text>
+              <Text style={[styles.metaLabel, { color: paper.textTertiary }]}>
+                ITEMS {"\u00B7"} {units} {units === 1 ? "PIECE" : "PIECES"}
+              </Text>
+              {order.items.map((item, index) => (
+                <View
+                  key={item.id}
+                  style={[
+                    styles.itemRow,
+                    index < order.items.length - 1 ? { borderBottomColor: paper.borderSubtle, borderBottomWidth: 1 } : null,
+                  ]}
+                >
+                  <View style={[styles.tickBox, { borderColor: paper.borderStrong }]} />
+                  <View style={styles.itemText}>
+                    <Text style={[styles.itemTitle, { color: paper.textPrimary }]}>{item.productTitle}</Text>
+                    <Text style={[styles.itemSku, { color: paper.textSecondary }]}>SKU {item.sku}</Text>
                   </View>
-                  <View style={styles.itemQuantityBox}>
-                    <Text style={styles.itemQuantity}>x{item.quantity}</Text>
-                  </View>
+                  <Text style={[styles.itemQty, { color: paper.textPrimary }]}>{"\u00D7"}{item.quantity}</Text>
                 </View>
               ))}
 
-              <View style={styles.divider} />
+              <View style={[styles.rule, { backgroundColor: paper.borderSubtle }]} />
 
-              {/* Verification & Barcode */}
-              <View style={styles.verificationBlock}>
-                <Text style={styles.barcodeText}>
-                  | | | | ||||| | || |||| | ||||| || | | |||
-                </Text>
-                <Text style={styles.hashText}>
-                  ETH-ATL-VERIFIED-{order.id.slice(-8).toUpperCase()}
-                </Text>
-                <View style={styles.signatureRow}>
-                  <Text style={styles.signatureText}>Fulfillment Sign-off: ✓ INSPECTED</Text>
-                  <Badge label="EXPORT READY" variant="success" size="sm" />
-                </View>
+              <View style={styles.signRow}>
+                <Text style={[styles.signLabel, { color: paper.textSecondary }]}>Packed by</Text>
+                <View style={[styles.signLine, { borderBottomColor: paper.borderStrong }]} />
               </View>
-            </Card>
-
-            {/* Action Buttons */}
-            <View style={styles.actionRow}>
-              <Button
-                title="Export & Share Slip"
-                variant="gold"
-                onPress={handleShareSlip}
-              />
-              <View style={{ height: tokens.spacing.sm }} />
-              <Button
-                title="Close"
-                variant="outline"
-                onPress={onClose}
-              />
             </View>
+
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              Tick each item as it goes in the box. Share sends the slip as text, ready to print from another app.
+            </Text>
+
+            <Button title="Share slip" variant="gold" size="lg" onPress={handleShare} />
+            <Button title="Close" variant="outline" onPress={close} />
           </ScrollView>
         </View>
       </View>
@@ -183,73 +138,71 @@ export function PackingSlipExportModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: tokens.colors.light.bgOverlay,
     justifyContent: "flex-end",
   },
-  sheetContainer: {
-    backgroundColor: tokens.colors.light.bgCanvas,
-    borderTopLeftRadius: tokens.radii.lg,
-    borderTopRightRadius: tokens.radii.lg,
-    maxHeight: "90%",
-    paddingBottom: tokens.spacing.xl,
+  sheet: {
+    maxHeight: "92%",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingTop: 20,
   },
-  headerBar: {
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+  },
+  headerText: {
+    flex: 1,
+    gap: 2,
+  },
+  eyebrow: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+  },
+  title: {
+    fontFamily: fontFamilies.displayStrong,
+    fontSize: 24,
+    letterSpacing: -0.4,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: tokens.radii.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 36,
+    gap: 12,
+  },
+  paper: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  brandRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.light.borderSubtle,
-    backgroundColor: tokens.colors.light.bgRaised,
   },
-  headerTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.colors.light.gold,
-    letterSpacing: 1.5,
-  },
-  closeBtn: {
-    padding: tokens.spacing.xs,
-  },
-  closeText: {
+  brand: {
+    fontFamily: fontFamilies.displayStrong,
     fontSize: 16,
-    color: tokens.colors.light.contentSecondary,
+    letterSpacing: 0.6,
   },
-  scrollContent: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.md,
-  },
-  slipCard: {
-    backgroundColor: tokens.colors.light.bgSurface,
-    borderColor: tokens.colors.light.borderStrong,
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
-  },
-  slipBranding: {
-    alignItems: "center",
-    gap: 4,
-  },
-  atelierWordmark: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: tokens.colors.light.gold,
-    letterSpacing: 2,
-  },
-  slipDocTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: tokens.colors.light.contentPrimary,
-    letterSpacing: 1,
-  },
-  slipDocSubtitle: {
+  docTitle: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 11,
-    color: tokens.colors.light.contentSecondary,
+    letterSpacing: 1.6,
   },
-  divider: {
+  rule: {
     height: 1,
-    backgroundColor: tokens.colors.light.borderSubtle,
-    marginVertical: tokens.spacing.xs,
   },
   metaRow: {
     flexDirection: "row",
@@ -258,113 +211,85 @@ const styles = StyleSheet.create({
   metaCol: {
     gap: 2,
   },
-  metaColRight: {
+  metaRight: {
     alignItems: "flex-end",
-    gap: 2,
   },
   metaLabel: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: tokens.colors.light.contentMuted,
-    letterSpacing: 1,
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 10.5,
+    letterSpacing: 1.2,
   },
   metaValue: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 14,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    fontVariant: ["tabular-nums"],
   },
-  addressBox: {
-    backgroundColor: tokens.colors.light.bgRaised,
-    padding: tokens.spacing.sm,
-    borderRadius: tokens.radii.sm,
-    gap: 2,
+  shipTo: {
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
   },
-  recipientName: {
+  recipient: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 15,
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+  },
+  contact: {
+    flex: 1,
+    fontFamily: fontFamilies.body,
     fontSize: 13,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    marginTop: 2,
-  },
-  recipientDetail: {
-    fontSize: 12,
-    color: tokens.colors.light.contentSecondary,
-  },
-  tableHeading: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    letterSpacing: 0.5,
+    lineHeight: 18,
   },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: tokens.spacing.xs,
+    gap: 12,
+    paddingVertical: 10,
   },
-  itemIndex: {
-    width: 20,
-    fontSize: 12,
-    color: tokens.colors.light.contentMuted,
+  tickBox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1.5,
   },
-  itemMeta: {
+  itemText: {
     flex: 1,
+    gap: 2,
   },
   itemTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 14,
   },
   itemSku: {
-    fontSize: 10,
-    color: tokens.colors.light.contentSecondary,
+    fontFamily: fontFamilies.body,
+    fontSize: 11.5,
   },
-  itemQuantityBox: {
-    backgroundColor: tokens.colors.light.bgRaised,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 2,
-    borderRadius: tokens.radii.sm,
+  itemQty: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 15,
   },
-  itemQuantity: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    fontVariant: ["tabular-nums"],
-  },
-  verificationBlock: {
-    alignItems: "center",
-    backgroundColor: tokens.colors.light.bgRaised,
-    padding: tokens.spacing.md,
-    borderRadius: tokens.radii.md,
-    gap: tokens.spacing.xs,
-  },
-  barcodeText: {
-    fontSize: 16,
-    letterSpacing: 3,
-    color: tokens.colors.light.contentPrimary,
-    fontWeight: "900",
-  },
-  hashText: {
-    fontSize: 10,
-    fontFamily: "Courier",
-    color: tokens.colors.light.contentSecondary,
-    letterSpacing: 1,
-  },
-  signatureRow: {
+  signRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
-    marginTop: tokens.spacing.xs,
-    paddingTop: tokens.spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: tokens.colors.light.borderSubtle,
+    alignItems: "flex-end",
+    gap: 10,
+    paddingTop: 8,
   },
-  signatureText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: tokens.colors.light.contentSecondary,
+  signLabel: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 13,
   },
-  actionRow: {
-    gap: tokens.spacing.sm,
+  signLine: {
+    flex: 1,
+    borderBottomWidth: 1,
+    marginBottom: 3,
+  },
+  note: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: "center",
   },
 });

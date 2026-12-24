@@ -1,22 +1,14 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { defaultApiClient, queryKeys } from "@repo/api";
-import {
-  type CannedResponse,
-  type CustomerMessage,
-  type Order,
-} from "@repo/schemas";
-import { Button, hapticFeedback, tokens } from "@repo/ui";
+import { type CustomerMessage, type Order } from "@repo/schemas";
+import { fontFamilies, hapticFeedback, tokens } from "@repo/ui";
+import { customerInitials } from "../orders/orderListFormat";
+import { fillReply, QUICK_REPLIES } from "../orders/sheetFormat";
+import { isDemoBackend } from "../system/demoMode";
+import { useAppTheme } from "../theme/ThemeContext";
 
 export interface CustomerMessagesModalProps {
   visible: boolean;
@@ -24,36 +16,20 @@ export interface CustomerMessagesModalProps {
   onClose: () => void;
 }
 
-const CANNED_RESPONSES: CannedResponse[] = [
-  {
-    id: "can_1",
-    title: "Packed & Ready",
-    template: "Your order is packed and securely staged for dispatch.",
-  },
-  {
-    id: "can_2",
-    title: "Dispatched",
-    template: "Dispatched with our local courier. Expected arrival within 2 hours!",
-  },
-  {
-    id: "can_3",
-    title: "Payment Confirmed",
-    template: "M-Pesa payment received and verified. Thank you for your business!",
-  },
-  {
-    id: "can_4",
-    title: "Preparing Craft",
-    template: "We are carefully handcrafting and inspecting your item.",
-  },
-];
+type IconName = keyof typeof Ionicons.glyphMap;
 
-export function CustomerMessagesModal({
-  visible,
-  order,
-  onClose,
-}: CustomerMessagesModalProps): React.JSX.Element | null {
+/** What the small mark under a seller's message says about delivery. */
+export function deliveryMark(status: CustomerMessage["status"]): { icon: IconName; label: string } {
+  if (status === "sending") return { icon: "time-outline", label: "Sending" };
+  if (status === "sent") return { icon: "checkmark", label: "Sent" };
+  return { icon: "checkmark-done", label: "Delivered" };
+}
+
+export function CustomerMessagesModal({ visible, order, onClose }: CustomerMessagesModalProps): React.JSX.Element | null {
   const [inputText, setInputText] = useState("");
   const queryClient = useQueryClient();
+  const { isDark, colors } = useAppTheme();
+  const demo = isDemoBackend();
 
   const orderId = order?.id ?? "";
 
@@ -63,12 +39,7 @@ export function CustomerMessagesModal({
     enabled: visible && !!orderId,
   });
 
-  const sendMutation = useMutation<
-    CustomerMessage,
-    Error,
-    { text: string },
-    { previous: CustomerMessage[] | undefined }
-  >({
+  const sendMutation = useMutation<CustomerMessage, Error, { text: string }, { previous: CustomerMessage[] | undefined }>({
     mutationFn: (vars) =>
       defaultApiClient.sendMessage({
         orderId,
@@ -76,12 +47,8 @@ export function CustomerMessagesModal({
         idempotencyKey: `msg_${Date.now()}_${Math.random()}`,
       }),
     onMutate: async ({ text }) => {
-      await queryClient.cancelQueries({
-        queryKey: queryKeys.messages.byOrder(orderId),
-      });
-      const previous = queryClient.getQueryData<CustomerMessage[]>(
-        queryKeys.messages.byOrder(orderId)
-      );
+      await queryClient.cancelQueries({ queryKey: queryKeys.messages.byOrder(orderId) });
+      const previous = queryClient.getQueryData<CustomerMessage[]>(queryKeys.messages.byOrder(orderId));
 
       const optimisticMsg: CustomerMessage = {
         id: `optimistic_${Date.now()}`,
@@ -92,38 +59,29 @@ export function CustomerMessagesModal({
         status: "sending",
       };
 
-      queryClient.setQueryData<CustomerMessage[]>(
-        queryKeys.messages.byOrder(orderId),
-        [...(previous ?? []), optimisticMsg]
-      );
+      queryClient.setQueryData<CustomerMessage[]>(queryKeys.messages.byOrder(orderId), [
+        ...(previous ?? []),
+        optimisticMsg,
+      ]);
 
       return { previous };
     },
-    onError: (_err, _vars, context) => {
+    onError: (_err, vars, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(
-          queryKeys.messages.byOrder(orderId),
-          context.previous
-        );
+        queryClient.setQueryData(queryKeys.messages.byOrder(orderId), context.previous);
       }
-      hapticFeedback.warning();
+      // Give the text back so nothing the seller wrote is lost.
+      setInputText((current) => current || vars.text);
+      void hapticFeedback.warning();
     },
     onSuccess: (deliveredMsg) => {
-      hapticFeedback.success();
-      queryClient.setQueryData<CustomerMessage[]>(
-        queryKeys.messages.byOrder(orderId),
-        (old = []) =>
-          old.map((m) =>
-            m.id.startsWith("optimistic_") && m.text === deliveredMsg.text
-              ? deliveredMsg
-              : m
-          )
+      void hapticFeedback.success();
+      queryClient.setQueryData<CustomerMessage[]>(queryKeys.messages.byOrder(orderId), (old = []) =>
+        old.map((m) => (m.id.startsWith("optimistic_") && m.text === deliveredMsg.text ? deliveredMsg : m)),
       );
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.messages.byOrder(orderId),
-      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.messages.byOrder(orderId) });
     },
   });
 
@@ -134,141 +92,141 @@ export function CustomerMessagesModal({
   const handleSend = () => {
     const trimmed = inputText.trim();
     if (!trimmed) return;
-    hapticFeedback.buttonPress();
+    void hapticFeedback.buttonPress();
     setInputText("");
     sendMutation.mutate({ text: trimmed });
   };
 
-  const handleApplyCanned = (canned: CannedResponse) => {
-    hapticFeedback.selection();
-    setInputText(canned.template);
-  };
+  const canSend = inputText.trim().length > 0;
+  const customerBubble = isDark ? colors.bgRaised : colors.bgSurface;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}>
-        <View style={styles.sheetContainer}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.title}>
-                Customer Thread · {order.customer.name}
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={[styles.overlay, { backgroundColor: colors.bgOverlay }]}>
+        <View style={[styles.sheet, { backgroundColor: colors.bgCanvas, borderColor: colors.borderSubtle }]}>
+          <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
+            <View style={[styles.avatar, { backgroundColor: colors.goldSubtle, borderColor: colors.gold }]}>
+              <Text style={[styles.avatarText, { color: colors.gold }]}>{customerInitials(order.customer.name)}</Text>
+            </View>
+            <View style={styles.headerText}>
+              <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
+                {order.customer.name}
               </Text>
-              <Text style={styles.subtitle}>
-                Order #{order.id.slice(0, 8)} · {order.customer.phone}
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+                {order.orderNumber} {"\u00B7"} {order.customer.phone}
               </Text>
             </View>
             <Pressable
               onPress={() => {
-                hapticFeedback.selection();
+                void hapticFeedback.selection();
                 onClose();
               }}
-              style={styles.closeBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close messages"
+              style={[styles.closeBtn, { backgroundColor: colors.bgRaised }]}
             >
-              <Text style={styles.closeText}>✕</Text>
+              <Ionicons name="close" size={18} color={colors.textPrimary} />
             </Pressable>
           </View>
 
-          {/* Messages Stream */}
-          <FlatList
-            data={messages}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.messageList}
-            renderItem={({ item }) => {
-              const isSeller = item.sender === "seller";
-              return (
-                <View
-                  style={[
-                    styles.messageBubbleWrapper,
-                    isSeller
-                      ? styles.bubbleSellerWrapper
-                      : styles.bubbleCustomerWrapper,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.messageBubble,
-                      isSeller ? styles.bubbleSeller : styles.bubbleCustomer,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.messageText,
-                        isSeller
-                          ? styles.messageTextSeller
-                          : styles.messageTextCustomer,
-                      ]}
-                    >
-                      {item.text}
-                    </Text>
-                    <View style={styles.timestampRow}>
-                      <Text
-                        style={[
-                          styles.timestampText,
-                          isSeller
-                            ? styles.timestampSeller
-                            : styles.timestampCustomer,
-                        ]}
-                      >
-                        {new Date(item.timestamp).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </Text>
-                      {isSeller && (
-                        <Text style={styles.deliveryStatus}>
-                          {item.status === "sending" ? " · sending" : " · ✓✓"}
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              );
-            }}
-            ListEmptyComponent={
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>
-                  No previous messages. Start the conversation with a quick reply
-                  below.
+          {demo ? (
+            <View style={[styles.demo, { backgroundColor: colors.goldSubtle }]}>
+              <Ionicons name="flask-outline" size={14} color={colors.gold} />
+              <Text style={[styles.demoText, { color: colors.textPrimary }]}>
+                Demo mode: messages stay in this app and don't reach the customer.
+              </Text>
+            </View>
+          ) : null}
+
+          <ScrollView style={styles.thread} contentContainerStyle={styles.threadContent}>
+            {messages.length === 0 ? (
+              <View style={styles.empty}>
+                <Ionicons name="chatbubbles-outline" size={30} color={colors.gold} />
+                <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No messages yet</Text>
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                  Write below, or start from a quick reply.
                 </Text>
               </View>
-            }
-          />
+            ) : (
+              messages.map((item) => {
+                const isSeller = item.sender === "seller";
+                const mark = deliveryMark(item.status);
+                const time = new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <View key={item.id} style={[styles.bubbleWrap, isSeller ? styles.bubbleRight : styles.bubbleLeft]}>
+                    <View
+                      style={[
+                        styles.bubble,
+                        isSeller
+                          ? [styles.bubbleSeller, { backgroundColor: colors.gold }]
+                          : [styles.bubbleCustomer, { backgroundColor: customerBubble, borderColor: colors.borderSubtle }],
+                      ]}
+                    >
+                      <Text style={[styles.messageText, { color: isSeller ? colors.textInverse : colors.textPrimary }]}>
+                        {item.text}
+                      </Text>
+                    </View>
+                    <View style={[styles.metaRow, isSeller ? styles.metaRight : null]}>
+                      <Text style={[styles.metaText, { color: colors.textTertiary }]}>{time}</Text>
+                      {isSeller ? (
+                        <>
+                          <Ionicons name={mark.icon} size={12} color={colors.textTertiary} />
+                          <Text style={[styles.metaText, { color: colors.textTertiary }]}>{mark.label}</Text>
+                        </>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
 
-          {/* Canned Quick Responses */}
-          <Text style={styles.cannedSectionHeader}>Quick Replies</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.cannedRow}
+            contentContainerStyle={styles.replies}
+            keyboardShouldPersistTaps="handled"
           >
-            {CANNED_RESPONSES.map((c) => (
+            {QUICK_REPLIES.map((reply) => (
               <Pressable
-                key={c.id}
-                onPress={() => handleApplyCanned(c)}
-                style={styles.cannedChip}
+                key={reply.id}
+                onPress={() => {
+                  void hapticFeedback.selection();
+                  setInputText(fillReply(reply.template, order));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Quick reply: ${reply.title}`}
+                style={[styles.replyChip, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}
               >
-                <Text style={styles.cannedChipText}>✦ {c.title}</Text>
+                <Text style={[styles.replyText, { color: colors.textPrimary }]}>{reply.title}</Text>
               </Pressable>
             ))}
           </ScrollView>
 
-          {/* Composer Input Bar */}
-          <View style={styles.composerBar}>
+          <View style={[styles.composer, { borderTopColor: colors.borderSubtle }]}>
             <TextInput
-              style={styles.composerInput}
-              placeholder="Type message to buyer..."
-              placeholderTextColor={tokens.colors.light.contentMuted}
+              style={[
+                styles.input,
+                { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle, color: colors.textPrimary },
+              ]}
+              placeholder={`Message ${order.customer.name.split(" ")[0] ?? "the customer"}`}
+              placeholderTextColor={colors.textTertiary}
               value={inputText}
               onChangeText={setInputText}
+              multiline
+              maxLength={1000}
             />
-            <Button
-              title="Send"
-              size="sm"
-              variant="primary"
-              disabled={!inputText.trim()}
+            <Pressable
               onPress={handleSend}
-            />
+              disabled={!canSend}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              accessibilityState={{ disabled: !canSend }}
+              style={[styles.sendBtn, { backgroundColor: canSend ? colors.gold : colors.bgRaised }]}
+            >
+              <Ionicons name="arrow-up" size={20} color={canSend ? colors.textInverse : colors.textTertiary} />
+            </Pressable>
           </View>
         </View>
       </View>
@@ -279,155 +237,174 @@ export function CustomerMessagesModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: tokens.colors.light.bgOverlay,
     justifyContent: "flex-end",
   },
-  sheetContainer: {
-    backgroundColor: tokens.colors.light.bgCanvas,
-    borderTopLeftRadius: tokens.radii.xl,
-    borderTopRightRadius: tokens.radii.xl,
-    padding: tokens.spacing.md,
-    maxHeight: "88%",
-    height: "85%",
+  sheet: {
+    height: "88%",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    overflow: "hidden",
   },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingBottom: tokens.spacing.sm,
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.light.borderSubtle,
   },
-  title: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: tokens.colors.light.contentSecondary,
-    marginTop: 2,
-  },
-  closeBtn: {
-    padding: tokens.spacing.xs,
-  },
-  closeText: {
-    fontSize: 18,
-    color: tokens.colors.light.contentSecondary,
-  },
-  messageList: {
-    paddingVertical: tokens.spacing.sm,
-    gap: tokens.spacing.xs,
-    flexGrow: 1,
-  },
-  messageBubbleWrapper: {
-    width: "100%",
-    flexDirection: "row",
-    marginBottom: tokens.spacing.xs,
-  },
-  bubbleSellerWrapper: {
-    justifyContent: "flex-end",
-  },
-  bubbleCustomerWrapper: {
-    justifyContent: "flex-start",
-  },
-  messageBubble: {
-    maxWidth: "80%",
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    borderRadius: tokens.radii.lg,
-  },
-  bubbleSeller: {
-    backgroundColor: tokens.colors.light.accent,
-    borderBottomRightRadius: tokens.radii.sm,
-  },
-  bubbleCustomer: {
-    backgroundColor: tokens.colors.light.bgRaised,
-    borderBottomLeftRadius: tokens.radii.sm,
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
-  },
-  messageText: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  messageTextSeller: {
-    color: tokens.colors.light.surface,
-  },
-  messageTextCustomer: {
-    color: tokens.colors.light.contentPrimary,
-  },
-  timestampRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    marginTop: 4,
-  },
-  timestampText: {
-    fontSize: 10,
-  },
-  timestampSeller: {
-    color: tokens.colors.light.bgSurface,
-    opacity: 0.85,
-  },
-  timestampCustomer: {
-    color: tokens.colors.light.contentSecondary,
-  },
-  deliveryStatus: {
-    fontSize: 10,
-    color: tokens.colors.light.bgSurface,
-    opacity: 0.85,
-  },
-  emptyContainer: {
-    padding: tokens.spacing.xl,
     alignItems: "center",
     justifyContent: "center",
   },
-  emptyText: {
-    fontSize: 13,
-    color: tokens.colors.light.contentSecondary,
-    textAlign: "center",
+  avatarText: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
   },
-  cannedSectionHeader: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: tokens.colors.light.contentSecondary,
-    marginBottom: tokens.spacing.xs,
+  headerText: {
+    flex: 1,
+    gap: 2,
   },
-  cannedRow: {
-    gap: tokens.spacing.xs,
-    paddingBottom: tokens.spacing.sm,
+  title: {
+    fontFamily: fontFamilies.display,
+    fontSize: 19,
   },
-  cannedChip: {
-    backgroundColor: tokens.colors.light.bgRaised,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
+  subtitle: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
     borderRadius: tokens.radii.full,
-    borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  cannedChipText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: tokens.colors.light.accent,
-  },
-  composerBar: {
+  demo: {
     flexDirection: "row",
     alignItems: "center",
-    gap: tokens.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: tokens.colors.light.borderSubtle,
-    paddingTop: tokens.spacing.sm,
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
-  composerInput: {
+  demoText: {
     flex: 1,
-    backgroundColor: tokens.colors.light.bgRaised,
-    borderRadius: tokens.radii.md,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12,
+  },
+  thread: {
+    flex: 1,
+  },
+  threadContent: {
+    padding: 16,
+    gap: 10,
+  },
+  empty: {
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 40,
+  },
+  emptyTitle: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
+  },
+  emptyText: {
+    fontFamily: fontFamilies.body,
     fontSize: 13,
-    color: tokens.colors.light.contentPrimary,
+    textAlign: "center",
+  },
+  bubbleWrap: {
+    maxWidth: "82%",
+    gap: 4,
+  },
+  bubbleRight: {
+    alignSelf: "flex-end",
+  },
+  bubbleLeft: {
+    alignSelf: "flex-start",
+  },
+  bubble: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 18,
+  },
+  bubbleSeller: {
+    borderBottomRightRadius: 6,
+  },
+  bubbleCustomer: {
+    borderBottomLeftRadius: 6,
     borderWidth: 1,
-    borderColor: tokens.colors.light.borderSubtle,
+  },
+  messageText: {
+    fontFamily: fontFamilies.body,
+    fontSize: 14.5,
+    lineHeight: 20,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 4,
+  },
+  metaRight: {
+    justifyContent: "flex-end",
+  },
+  metaText: {
+    fontFamily: fontFamilies.body,
+    fontSize: 11,
+  },
+  replies: {
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  replyChip: {
+    minHeight: 36,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: tokens.radii.full,
+    borderWidth: 1,
+  },
+  replyText: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13,
+  },
+  composer: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 28,
+    borderTopWidth: 1,
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 11,
+    paddingBottom: 11,
+    fontFamily: fontFamilies.body,
+    fontSize: 14.5,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
