@@ -1,43 +1,47 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { defaultApiClient, defaultStorageClient, queryKeys } from "@repo/api";
 import {
-  ProductCategorySchema,
   type ProductCategory,
   type ProductDraft,
   type ProductImage,
   type ProductVariant,
 } from "@repo/schemas";
-import { Button, Card, Input, tokens } from "@repo/ui";
+import { Button, fontFamilies, hapticFeedback, Input, tokens } from "@repo/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { Controller, type Resolver, useForm, useWatch } from "react-hook-form";
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
-import { z } from "zod";
+import { Ionicons } from "@expo/vector-icons";
+import type { z } from "zod";
 import { AIStudioLightboxModal } from "../../features/camera/AIStudioLightboxModal";
 import { compressProductPhoto } from "../../features/camera/compression";
+import { parsePriceInput } from "../../features/products/catalogueFormat";
+import {
+  type CreateProductForm,
+  CreateProductFormSchema,
+  fieldText,
+  variantCount,
+} from "../../features/products/createProductForm";
 import { defaultDraftStorage } from "../../features/products/draftStorage";
 import { generateVariantMatrix } from "../../features/products/variants";
+import { useAppTheme } from "../../features/theme/ThemeContext";
 
-const FormSchema = z.object({
-  title: z.string().min(1, "Title is required").max(200),
-  description: z.string().max(2000).default(""),
-  category: ProductCategorySchema,
-  price: z.coerce.number().positive("Price must be greater than 0"),
-  stockCount: z.coerce.number().int().nonnegative("Stock cannot be negative").default(0),
-});
-
-type FormData = z.infer<typeof FormSchema>;
+type FormInput = z.input<typeof CreateProductFormSchema>;
+// The fields hold typed text; the schema turns price and stock into numbers on submit.
+// resolvers 3.x does not carry that input/output split in its types, so it is stated here.
+const formResolver = zodResolver(CreateProductFormSchema) as unknown as Resolver<FormInput, unknown, CreateProductForm>;
+type IconName = keyof typeof Ionicons.glyphMap;
 
 const AVAILABLE_SIZES = ["S", "M", "L", "XL"];
 const AVAILABLE_COLORS = ["Black", "White", "Navy", "Brown"];
@@ -52,7 +56,14 @@ const CATEGORIES: ProductCategory[] = [
   "General",
 ];
 
+/** Reads a typed count for the draft and variant stock; unreadable text counts as 0. */
+function typedCount(value: unknown): number {
+  const n = Number(String(value ?? "").replace(/[\s,]/g, ""));
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
 export default function CreateProductScreen(): React.JSX.Element {
+  const { isDark, colors } = useAppTheme();
   const [photos, setPhotos] = useState<ProductImage[]>([]);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
@@ -70,14 +81,13 @@ export default function CreateProductScreen(): React.JSX.Element {
     handleSubmit,
     setValue,
     formState: { errors },
-  } = useForm<FormData>({
-    resolver: zodResolver(FormSchema),
+  } = useForm<FormInput, unknown, CreateProductForm>({
+    resolver: formResolver,
     defaultValues: {
       title: "",
       description: "",
       category: "Apparel",
-      price: 3500,
-      stockCount: 10,
+      stockCount: "0",
     },
   });
 
@@ -91,8 +101,8 @@ export default function CreateProductScreen(): React.JSX.Element {
         setValue("title", saved.title);
         setValue("description", saved.description);
         setValue("category", saved.category);
-        setValue("price", saved.price);
-        setValue("stockCount", saved.stockCount);
+        if (saved.price > 0) setValue("price", String(saved.price));
+        setValue("stockCount", String(saved.stockCount));
         setPhotos(saved.images);
         setVariants(saved.variants);
         setHasRestoredDraft(true);
@@ -116,9 +126,9 @@ export default function CreateProductScreen(): React.JSX.Element {
         title: formValues?.title ?? "",
         description: formValues?.description ?? "",
         category: draftCategory,
-        price: Number(formValues?.price) || 0,
+        price: parsePriceInput(String(formValues?.price ?? "")) ?? 0,
         currency: "ETB",
-        stockCount: Number(formValues?.stockCount) || 0,
+        stockCount: typedCount(formValues?.stockCount),
         images: photos,
         variants,
         tags: [draftCategory.toLowerCase()],
@@ -145,7 +155,7 @@ export default function CreateProductScreen(): React.JSX.Element {
       if (result.canceled || !result.assets[0]) return;
       await processAndUploadAsset(result.assets[0]);
     } catch {
-      Alert.alert("Permission Required", "Unable to open photo library.");
+      Alert.alert("Permission needed", "Unable to open your photo library.");
     }
   };
 
@@ -153,7 +163,7 @@ export default function CreateProductScreen(): React.JSX.Element {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert("Camera Permission", "Camera permission is required to capture photos.");
+        Alert.alert("Camera permission", "Allow camera access to take product photos.");
         return;
       }
 
@@ -165,7 +175,7 @@ export default function CreateProductScreen(): React.JSX.Element {
       if (result.canceled || !result.assets[0]) return;
       await processAndUploadAsset(result.assets[0]);
     } catch {
-      Alert.alert("Error", "Unable to launch camera.");
+      Alert.alert("Camera unavailable", "Unable to open the camera.");
     }
   };
 
@@ -189,7 +199,7 @@ export default function CreateProductScreen(): React.JSX.Element {
         });
 
       if (uploadRes.error) {
-        Alert.alert("Upload Error", uploadRes.error.message);
+        Alert.alert("Upload failed", uploadRes.error.message);
         return;
       }
 
@@ -209,7 +219,7 @@ export default function CreateProductScreen(): React.JSX.Element {
 
       setPhotos((prev) => [...prev, newPhoto]);
     } catch (err: unknown) {
-      Alert.alert("Processing Error", err instanceof Error ? err.message : "Failed to process photo");
+      Alert.alert("Photo not added", err instanceof Error ? err.message : "Failed to process photo");
     } finally {
       setIsProcessingPhoto(false);
     }
@@ -243,11 +253,11 @@ export default function CreateProductScreen(): React.JSX.Element {
       setValue("title", suggestion.suggestedTitle);
       setValue("category", suggestion.suggestedCategory);
       Alert.alert(
-        "AI Suggestions Applied",
-        `Suggested title: ${suggestion.suggestedTitle}\nCategory: ${suggestion.suggestedCategory}`
+        "Suggestions applied",
+        `Title: ${suggestion.suggestedTitle}\nCategory: ${suggestion.suggestedCategory}\n\nCheck them before adding the piece.`
       );
     } catch {
-      Alert.alert("Notice", "Could not fetch AI suggestions");
+      Alert.alert("No suggestions", "Could not fetch suggestions right now.");
     } finally {
       setAiLoading(false);
     }
@@ -271,7 +281,7 @@ export default function CreateProductScreen(): React.JSX.Element {
       baseSku,
       sizes: selectedSizes,
       colors: selectedColors,
-      defaultStock: Number(formValues?.stockCount) || 10,
+      defaultStock: typedCount(formValues?.stockCount),
       defaultPriceOffset: 0,
     });
     setVariants(generated);
@@ -282,31 +292,21 @@ export default function CreateProductScreen(): React.JSX.Element {
       defaultApiClient.createProduct(draft, `create_prod_${Date.now()}`),
     onSuccess: async (newProduct) => {
       await defaultDraftStorage.clearDraft();
-      queryClient.invalidateQueries({ queryKey: queryKeys.products.lists() });
-      Alert.alert("Product Created", `${newProduct.title} added to catalogue!`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.products.lists() });
+      void hapticFeedback.success();
+      Alert.alert("Added to your catalogue", newProduct.title);
       router.back();
     },
     onError: (err) => {
-      Alert.alert("Error", err instanceof Error ? err.message : "Failed to create product");
+      Alert.alert("Couldn't add the piece", err instanceof Error ? err.message : "Failed to create product");
     },
   });
 
   const onSubmit = useCallback(
-    (data: FormData) => {
+    (data: CreateProductForm) => {
       const now = Date.now();
-      const finalPhotos = photos.length > 0 ? photos : [
-        {
-          id: `img_${now}`,
-          uri: "https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=800&q=80",
-          thumbnailUri: "https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=200&q=80",
-          isCover: true,
-          order: 0,
-          fileSizeBytes: 140 * 1024,
-          width: 800,
-          height: 800,
-        },
-      ];
-
+      // Only the seller's own photos are listed. With none, the product shows the brand
+      // placeholder rather than someone else's picture.
       const draft: ProductDraft = {
         draftId: `draft_${now}`,
         title: data.title,
@@ -315,7 +315,7 @@ export default function CreateProductScreen(): React.JSX.Element {
         price: data.price,
         currency: "ETB",
         stockCount: data.stockCount,
-        images: finalPhotos,
+        images: photos,
         variants,
         tags: [data.category.toLowerCase()],
         lastSavedAt: new Date(now).toISOString(),
@@ -330,106 +330,134 @@ export default function CreateProductScreen(): React.JSX.Element {
     void handleSubmit(onSubmit)();
   }, [handleSubmit, onSubmit]);
 
+  const goldEdge = isDark ? "rgba(212, 175, 106, 0.28)" : "rgba(142, 106, 40, 0.22)";
+  const cardStyle = [styles.card, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }];
+  const plannedVariants = variantCount(selectedSizes.length, selectedColors.length);
+
+  const chip = (label: string, selected: boolean, onPress: () => void) => (
+    <Pressable
+      key={label}
+      onPress={() => {
+        void hapticFeedback.selection();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: selected ? colors.gold : colors.bgRaised,
+          borderColor: selected ? colors.gold : colors.borderSubtle,
+        },
+      ]}
+    >
+      <Text style={[styles.chipText, selected ? styles.textBold : null, { color: selected ? colors.textInverse : colors.textPrimary }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+
+  const photoAction = (label: string, icon: IconName, onPress: () => void, tone: "gold" | "danger" = "gold") => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      style={[styles.photoAction, { backgroundColor: colors.bgRaised }]}
+    >
+      <Ionicons name={icon} size={14} color={tone === "danger" ? colors.critical : colors.gold} />
+      <Text style={[styles.photoActionText, { color: tone === "danger" ? colors.critical : colors.textPrimary }]}>{label}</Text>
+    </Pressable>
+  );
+
+  const sectionTitle = (title: string, hint?: string) => (
+    <View style={styles.sectionHead}>
+      <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{title}</Text>
+      {hint ? <Text style={[styles.cardHint, { color: colors.textSecondary }]}>{hint}</Text> : null}
+    </View>
+  );
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Card>
-        <Text style={styles.cardHeading}>Product Photos</Text>
-        <Text style={styles.photoHint}>
-          Photos are compressed off-thread to ≤ 200 KB and ≤ 1600 px before upload.
-        </Text>
+    <ScrollView
+      style={{ backgroundColor: colors.bgCanvas }}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
+      {/* Photos */}
+      <View style={cardStyle}>
+        {sectionTitle("Photos", "The first photo is the cover. Photos are resized to 1600 px and up to 200 KB before upload.")}
 
         {photos.length > 0 ? (
           <View style={styles.photoGrid}>
             {photos.map((item) => (
-              <View key={item.id} style={styles.photoCard}>
-                <Image source={{ uri: item.thumbnailUri }} style={styles.thumbnail} />
+              <View key={item.id} style={[styles.photoTile, { borderColor: item.isCover ? colors.gold : goldEdge }]}>
+                <Image
+                  source={{ uri: item.thumbnailUri }}
+                  style={[styles.thumbnail, { backgroundColor: colors.bgRaised }]}
+                  accessibilityLabel={item.isCover ? "Cover photo" : "Product photo"}
+                />
                 {item.isCover && (
-                  <View style={styles.coverBadge}>
-                    <Text style={styles.coverBadgeText}>COVER</Text>
+                  <View style={[styles.coverBadge, { backgroundColor: colors.gold }]}>
+                    <Text style={[styles.coverBadgeText, { color: colors.textInverse }]}>COVER</Text>
                   </View>
                 )}
-                <View style={styles.photoMeta}>
-                  <Text style={styles.photoMetaText}>
-                    {Math.round(item.fileSizeBytes / 1024)} KB · {item.width}x{item.height}
-                  </Text>
-                </View>
+                <Text style={[styles.photoMeta, { color: colors.textSecondary }]}>
+                  {Math.round(item.fileSizeBytes / 1024)} KB {"\u00B7"} {item.width}{"\u00D7"}{item.height}
+                </Text>
                 <View style={styles.photoActions}>
-                  <TouchableOpacity
-                    onPress={() => setAiStudioPhoto({ uri: item.uri, id: item.id })}
-                    style={styles.actionBtn}
-                  >
-                    <Text style={styles.actionBtnText}>✨ AI Studio</Text>
-                  </TouchableOpacity>
-                  {!item.isCover && (
-                    <TouchableOpacity
-                      onPress={() => handleSetCover(item.id)}
-                      style={styles.actionBtn}
-                    >
-                      <Text style={styles.actionBtnText}>Set Cover</Text>
-                    </TouchableOpacity>
-                  )}
-                  <TouchableOpacity
-                    onPress={() => handleRemovePhoto(item.id)}
-                    style={[styles.actionBtn, styles.deleteBtn]}
-                  >
-                    <Text style={styles.deleteBtnText}>Remove</Text>
-                  </TouchableOpacity>
+                  {photoAction("Studio", "sparkles-outline", () => setAiStudioPhoto({ uri: item.uri, id: item.id }))}
+                  {!item.isCover && photoAction("Cover", "star-outline", () => handleSetCover(item.id))}
+                  {photoAction("Remove", "trash-outline", () => handleRemovePhoto(item.id), "danger")}
                 </View>
               </View>
             ))}
           </View>
         ) : (
-          <View style={styles.photoPlaceholder}>
-            <Text style={{ fontSize: 36 }}>📸</Text>
-            <Text style={styles.photoPlaceholderText}>No photos attached yet</Text>
+          <View style={[styles.photoEmpty, { borderColor: goldEdge, backgroundColor: colors.goldSubtle }]}>
+            <Text style={[styles.photoEmptyGlyph, { color: colors.gold }]}>{"\u06DE"}</Text>
+            <Text style={[styles.photoEmptyText, { color: colors.textPrimary }]}>No photos yet</Text>
+            <Text style={[styles.photoEmptyHint, { color: colors.textSecondary }]}>
+              Buyers decide with their eyes. Add at least one photo of the real piece.
+            </Text>
           </View>
         )}
 
         {isProcessingPhoto && (
           <View style={styles.processingRow}>
-            <ActivityIndicator size="small" color={tokens.colors.light.primary} />
-            <Text style={styles.processingText}>Compressing off-thread & uploading...</Text>
+            <ActivityIndicator size="small" color={colors.gold} />
+            <Text style={[styles.processingText, { color: colors.textSecondary }]}>Resizing and uploading</Text>
           </View>
         )}
 
         <View style={styles.buttonRow}>
-          <View style={styles.flexBtn}>
-            <Button
-              title="Camera"
-              variant="outline"
-              disabled={isProcessingPhoto}
-              onPress={handleCaptureCamera}
-            />
+          <View style={styles.flexItem}>
+            <Button title="Take photo" variant="outline" disabled={isProcessingPhoto} onPress={handleCaptureCamera} />
           </View>
-          <View style={styles.flexBtn}>
-            <Button
-              title="Pick Library"
-              variant="outline"
-              disabled={isProcessingPhoto}
-              onPress={handlePickFromLibrary}
-            />
+          <View style={styles.flexItem}>
+            <Button title="From library" variant="outline" disabled={isProcessingPhoto} onPress={handlePickFromLibrary} />
           </View>
         </View>
 
         <Button
-          title={aiLoading ? "Generating Suggestions..." : "✨ AI Suggestions for Details"}
+          title={aiLoading ? "Suggesting" : "Suggest title & category"}
           variant="secondary"
           loading={aiLoading}
           onPress={handleAiSuggest}
         />
-      </Card>
+      </View>
 
-      <Card>
-        <Text style={styles.cardHeading}>Product Details</Text>
+      {/* Details */}
+      <View style={cardStyle}>
+        {sectionTitle("Details")}
         <Controller
           control={control}
           name="title"
           render={({ field: { onChange, value } }) => (
             <Input
-              label="Title *"
-              value={value}
+              label="Title"
+              value={value ?? ""}
               onChangeText={onChange}
-              placeholder="e.g. Pure Cotton Oxford Shirt"
+              placeholder="e.g. Handwoven Menen Habesha Kemis"
               error={errors.title?.message}
             />
           )}
@@ -441,146 +469,93 @@ export default function CreateProductScreen(): React.JSX.Element {
           render={({ field: { onChange, value } }) => (
             <Input
               label="Description"
-              value={value}
+              value={value ?? ""}
               onChangeText={onChange}
-              placeholder="Enter item description..."
+              placeholder="Fabric, weave, sizing and care"
               multiline
+              style={styles.multiline}
               error={errors.description?.message}
             />
           )}
         />
 
-        <Text style={styles.sectionLabel}>Category</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Category</Text>
         <View style={styles.chipsRow}>
-          {CATEGORIES.map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              onPress={() => setValue("category", cat)}
-              style={[
-                styles.chip,
-                formValues?.category === cat && styles.chipSelected,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  formValues?.category === cat && styles.chipTextSelected,
-                ]}
-              >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {CATEGORIES.map((cat) => chip(cat, formValues?.category === cat, () => setValue("category", cat)))}
         </View>
 
         <View style={styles.inputPair}>
-          <View style={styles.flexBtn}>
+          <View style={styles.flexItem}>
             <Controller
               control={control}
               name="price"
               render={({ field: { onChange, value } }) => (
                 <Input
-                  label="Price (ETB) *"
-                  value={String(value || "")}
+                  label="Price (ETB)"
+                  value={fieldText(value)}
                   onChangeText={onChange}
-                  keyboardType="numeric"
+                  placeholder="24,500"
+                  keyboardType="decimal-pad"
                   error={errors.price?.message}
                 />
               )}
             />
           </View>
-          <View style={styles.flexBtn}>
+          <View style={styles.flexItem}>
             <Controller
               control={control}
               name="stockCount"
               render={({ field: { onChange, value } }) => (
                 <Input
-                  label="Initial Stock *"
-                  value={String(value || "")}
+                  label="In stock"
+                  value={fieldText(value)}
                   onChangeText={onChange}
-                  keyboardType="numeric"
+                  keyboardType="number-pad"
                   error={errors.stockCount?.message}
                 />
               )}
             />
           </View>
         </View>
-      </Card>
+      </View>
 
-      <Card>
-        <Text style={styles.cardHeading}>Variant Matrix (Size & Color)</Text>
-        <Text style={styles.photoHint}>Select sizes and colors to generate variant SKUs</Text>
+      {/* Variants */}
+      <View style={cardStyle}>
+        {sectionTitle("Sizes & colours", "Pick any sizes and colours, then generate one variant for each pair.")}
 
-        <Text style={styles.sectionLabel}>Sizes</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Sizes</Text>
+        <View style={styles.chipsRow}>{AVAILABLE_SIZES.map((sz) => chip(sz, selectedSizes.includes(sz), () => toggleSize(sz)))}</View>
+
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Colours</Text>
         <View style={styles.chipsRow}>
-          {AVAILABLE_SIZES.map((sz) => (
-            <TouchableOpacity
-              key={sz}
-              onPress={() => toggleSize(sz)}
-              style={[styles.chip, selectedSizes.includes(sz) && styles.chipSelected]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  selectedSizes.includes(sz) && styles.chipTextSelected,
-                ]}
-              >
-                {sz}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={styles.sectionLabel}>Colors</Text>
-        <View style={styles.chipsRow}>
-          {AVAILABLE_COLORS.map((col) => (
-            <TouchableOpacity
-              key={col}
-              onPress={() => toggleColor(col)}
-              style={[styles.chip, selectedColors.includes(col) && styles.chipSelected]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  selectedColors.includes(col) && styles.chipTextSelected,
-                ]}
-              >
-                {col}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {AVAILABLE_COLORS.map((col) => chip(col, selectedColors.includes(col), () => toggleColor(col)))}
         </View>
 
         <Button
-          title={`Generate Variants (${selectedSizes.length * (selectedColors.length || 1)} SKUs)`}
+          title={plannedVariants > 0 ? `Generate ${plannedVariants} ${plannedVariants === 1 ? "variant" : "variants"}` : "Pick sizes or colours"}
           variant="outline"
-          disabled={selectedSizes.length === 0 && selectedColors.length === 0}
+          disabled={plannedVariants === 0}
           onPress={handleGenerateVariants}
         />
 
         {variants.length > 0 && (
-          <View style={styles.variantList}>
-            <Text style={styles.variantListHeader}>Active Variants ({variants.length})</Text>
+          <View style={[styles.variantList, { borderTopColor: colors.borderSubtle }]}>
             {variants.map((v) => (
               <View key={v.id} style={styles.variantRow}>
                 <View style={styles.variantMeta}>
-                  <Text style={styles.variantSku}>{v.sku}</Text>
-                  <Text style={styles.variantAttr}>
-                    {v.color ?? "No Color"} · {v.size ?? "Standard"}
+                  <Text style={[styles.variantAttr, { color: colors.textPrimary }]}>
+                    {[v.size, v.color].filter(Boolean).join(" \u00B7 ") || "Standard"}
                   </Text>
+                  <Text style={[styles.variantSku, { color: colors.textSecondary }]}>SKU {v.sku}</Text>
                 </View>
-                <Text style={styles.variantStock}>Qty: {v.stock}</Text>
+                <Text style={[styles.variantStock, { color: colors.textSecondary }]}>{v.stock} in stock</Text>
               </View>
             ))}
           </View>
         )}
-      </Card>
+      </View>
 
-      <Button
-        title="Create Product"
-        loading={createMutation.isPending}
-        onPress={handlePressSubmit}
-      />
+      <Button title="Add to catalogue" variant="gold" size="lg" loading={createMutation.isPending} onPress={handlePressSubmit} />
 
       <AIStudioLightboxModal
         visible={!!aiStudioPhoto}
@@ -602,192 +577,179 @@ export default function CreateProductScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   container: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.md,
+    padding: 20,
+    paddingBottom: 48,
+    gap: 16,
   },
-  cardHeading: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    marginBottom: tokens.spacing.xs,
-  },
-  photoHint: {
-    fontSize: 12,
-    color: tokens.colors.light.contentMuted,
-    marginBottom: tokens.spacing.sm,
-  },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: tokens.colors.light.contentSecondary,
-    marginTop: tokens.spacing.xs,
-    marginBottom: 6,
-  },
-  photoPlaceholder: {
-    height: 110,
-    backgroundColor: tokens.colors.light.surfaceSubtle,
-    borderRadius: tokens.radii.md,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: tokens.spacing.sm,
+  card: {
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: tokens.colors.light.border,
-    borderStyle: "dashed",
+    padding: 18,
+    gap: 12,
   },
-  photoPlaceholderText: {
+  sectionHead: {
+    gap: 4,
+  },
+  cardTitle: {
+    fontFamily: fontFamilies.display,
+    fontSize: 20,
+    letterSpacing: -0.3,
+  },
+  cardHint: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  fieldLabel: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 13,
-    color: tokens.colors.light.contentSecondary,
-    marginTop: tokens.spacing.xs,
+    marginTop: 2,
+  },
+  textBold: {
+    fontFamily: fontFamilies.bodyBold,
   },
   photoGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: tokens.spacing.sm,
-    marginBottom: tokens.spacing.sm,
+    gap: 10,
   },
-  photoCard: {
+  photoTile: {
     width: "48%",
-    borderRadius: tokens.radii.md,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: tokens.colors.light.border,
-    overflow: "hidden",
-    backgroundColor: tokens.colors.light.surface,
+    padding: 8,
+    gap: 6,
   },
   thumbnail: {
     width: "100%",
-    height: 120,
-    backgroundColor: tokens.colors.light.surfaceSubtle,
+    aspectRatio: 1,
+    borderRadius: 12,
   },
   coverBadge: {
     position: "absolute",
-    top: tokens.spacing.xs,
-    left: tokens.spacing.xs,
-    backgroundColor: tokens.colors.light.primary,
-    paddingHorizontal: tokens.spacing.xs,
-    paddingVertical: 2,
-    borderRadius: tokens.radii.sm,
+    top: 14,
+    left: 14,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: tokens.radii.full,
   },
   coverBadgeText: {
-    color: tokens.colors.light.textInverse,
-    fontSize: 10,
-    fontWeight: "800",
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 9.5,
+    letterSpacing: 1,
   },
   photoMeta: {
-    paddingHorizontal: tokens.spacing.xs,
-    paddingVertical: 3,
-  },
-  photoMetaText: {
-    fontSize: 10,
-    color: tokens.colors.light.contentMuted,
+    fontFamily: fontFamilies.body,
+    fontSize: 11,
   },
   photoActions: {
     flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: tokens.colors.light.border,
-    padding: 4,
-    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 6,
   },
-  actionBtn: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+  photoAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minHeight: 32,
+    paddingHorizontal: 8,
+    borderRadius: tokens.radii.full,
   },
-  actionBtnText: {
-    fontSize: 11,
-    color: tokens.colors.light.primary,
-    fontWeight: "600",
+  photoActionText: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 11.5,
   },
-  deleteBtn: {},
-  deleteBtnText: {
-    fontSize: 11,
-    color: tokens.colors.light.danger,
-    fontWeight: "600",
+  photoEmpty: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderStyle: "dashed",
+  },
+  photoEmptyGlyph: {
+    fontSize: 34,
+    lineHeight: 42,
+  },
+  photoEmptyText: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
+  },
+  photoEmptyHint: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: "center",
   },
   processingRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: tokens.spacing.xs,
-    marginVertical: tokens.spacing.xs,
+    gap: 8,
   },
   processingText: {
-    fontSize: 12,
-    color: tokens.colors.light.primary,
-    fontWeight: "500",
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12.5,
   },
   buttonRow: {
     flexDirection: "row",
-    gap: tokens.spacing.sm,
-    marginBottom: tokens.spacing.sm,
+    gap: 10,
   },
-  flexBtn: {
+  flexItem: {
     flex: 1,
+  },
+  multiline: {
+    height: 96,
+    paddingTop: 12,
+    textAlignVertical: "top",
   },
   chipsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
-    marginBottom: tokens.spacing.sm,
+    gap: 8,
   },
   chip: {
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 6,
+    minHeight: 36,
+    justifyContent: "center",
+    paddingHorizontal: 14,
     borderRadius: tokens.radii.full,
     borderWidth: 1,
-    borderColor: tokens.colors.light.border,
-    backgroundColor: tokens.colors.light.surface,
-  },
-  chipSelected: {
-    backgroundColor: tokens.colors.light.primary,
-    borderColor: tokens.colors.light.primary,
   },
   chipText: {
-    fontSize: 12,
-    color: tokens.colors.light.contentSecondary,
-    fontWeight: "500",
-  },
-  chipTextSelected: {
-    color: tokens.colors.light.textInverse,
-    fontWeight: "600",
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13,
   },
   inputPair: {
     flexDirection: "row",
-    gap: tokens.spacing.sm,
+    gap: 10,
+    marginTop: 4,
   },
   variantList: {
-    marginTop: tokens.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: tokens.colors.light.border,
-    paddingTop: tokens.spacing.xs,
-  },
-  variantListHeader: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.colors.light.contentSecondary,
-    marginBottom: 6,
+    paddingTop: 6,
   },
   variantRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: tokens.colors.light.border,
+    paddingVertical: 8,
+    gap: 12,
   },
   variantMeta: {
     flex: 1,
-  },
-  variantSku: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
+    gap: 2,
   },
   variantAttr: {
-    fontSize: 11,
-    color: tokens.colors.light.contentMuted,
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13.5,
+  },
+  variantSku: {
+    fontFamily: fontFamilies.body,
+    fontSize: 11.5,
   },
   variantStock: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: tokens.colors.light.contentSecondary,
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 12.5,
   },
 });
