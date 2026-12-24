@@ -3,8 +3,9 @@ import { Image, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { Product } from "@repo/schemas";
-import { hapticFeedback, t, tokens } from "@repo/ui";
+import { fontFamilies, hapticFeedback, t, tokens } from "@repo/ui";
 import { useAppTheme } from "../theme/ThemeContext";
+import { formatPrice, stockLine } from "./catalogueFormat";
 
 interface ProductRowItemProps {
   product: Product;
@@ -16,6 +17,10 @@ interface ProductRowItemProps {
   onLongPress?: () => void;
 }
 
+/**
+ * One piece in the Catalogue. Tapping the row opens the product (or selects it in bulk mode);
+ * the price pill edits the price in place and the switch toggles stock.
+ */
 export const ProductRowItem = memo(function ProductRowItem({
   product,
   onToggleStock,
@@ -28,11 +33,19 @@ export const ProductRowItem = memo(function ProductRowItem({
   const { isDark, colors } = useAppTheme();
   const coverImage = product.images.find((img) => img.isCover) ?? product.images[0];
   const thumbnailUri = coverImage?.thumbnailUri ?? coverImage?.uri;
+  const price = formatPrice(product.currency, product.price);
+  const stock = stockLine(product.inStock, product.stockCount, {
+    inStock: t("products.inStock"),
+    outOfStock: t("products.outOfStock"),
+  });
+  const goldEdge = isDark ? "rgba(212, 175, 106, 0.28)" : "rgba(142, 106, 40, 0.22)";
 
   const handlePressCard = () => {
-    if (isSelectMode && onSelect) {
-      hapticFeedback.selection();
-      onSelect(product.id);
+    hapticFeedback.selection();
+    if (isSelectMode) {
+      onSelect?.(product.id);
+    } else {
+      router.push(`/products/${product.id}`);
     }
   };
 
@@ -44,132 +57,93 @@ export const ProductRowItem = memo(function ProductRowItem({
   };
 
   return (
-    <Pressable onPress={handlePressCard} onLongPress={handleLongPressCard}>
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isSelected
-              ? colors.gold
-              : isDark
-              ? "rgba(212, 175, 106, 0.2)"
-              : "rgba(194, 154, 78, 0.16)",
-          },
-          isSelected && {
-            backgroundColor: isDark ? "rgba(212, 175, 106, 0.12)" : "#F3E9D2",
-          },
-        ]}
-      >
-        <View style={styles.row}>
-          {isSelectMode && (
-            <View
-              style={[
-                styles.checkbox,
-                {
-                  borderColor: isSelected ? colors.gold : colors.borderStrong,
-                  backgroundColor: isSelected ? colors.gold : colors.bgSurface,
-                },
-              ]}
-            >
-              {isSelected && (
-                <Ionicons
-                  name="checkmark"
-                  size={14}
-                  color={isDark ? "#061A14" : "#FFFFFF"}
-                />
-              )}
-            </View>
-          )}
+    <Pressable
+      onPress={handlePressCard}
+      onLongPress={handleLongPressCard}
+      accessibilityRole={isSelectMode ? "checkbox" : "button"}
+      accessibilityState={isSelectMode ? { checked: isSelected } : {}}
+      accessibilityLabel={`${product.title}, ${price}, ${stock}`}
+      accessibilityHint={isSelectMode ? undefined : "Opens the product. Long press to select several."}
+      style={({ pressed }) => [
+        styles.card,
+        {
+          backgroundColor: isSelected ? colors.goldSubtle : colors.bgSurface,
+          borderColor: isSelected ? colors.gold : colors.borderSubtle,
+          opacity: pressed ? 0.92 : 1,
+        },
+      ]}
+    >
+      {isSelectMode && (
+        <View
+          style={[
+            styles.checkbox,
+            {
+              borderColor: isSelected ? colors.gold : colors.borderStrong,
+              backgroundColor: isSelected ? colors.gold : "transparent",
+            },
+          ]}
+        >
+          {isSelected && <Ionicons name="checkmark" size={14} color={colors.textInverse} />}
+        </View>
+      )}
 
-          {thumbnailUri ? (
-            <Image
-              source={{ uri: thumbnailUri }}
-              style={[
-                styles.thumbnail,
-                {
-                  borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-                },
-              ]}
-              resizeMode="cover"
-            />
-          ) : (
-            <View
-              style={[
-                styles.thumbnailPlaceholder,
-                {
-                  backgroundColor: colors.bgRaised,
-                  borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-                },
-              ]}
-            >
-              <Ionicons name="sparkles" size={22} color={colors.gold} />
-            </View>
-          )}
+      {thumbnailUri ? (
+        <Image
+          source={{ uri: thumbnailUri }}
+          style={[styles.thumbnail, { borderColor: goldEdge, backgroundColor: colors.bgRaised }]}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      ) : (
+        <View style={[styles.thumbnail, styles.thumbnailEmpty, { backgroundColor: colors.goldSubtle, borderColor: goldEdge }]}>
+          <Text style={[styles.thumbnailGlyph, { color: colors.gold }]}>{"\u06DE"}</Text>
+        </View>
+      )}
 
-          <View style={styles.content}>
-            <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
-              {product.title}
+      <View style={styles.content}>
+        <Text style={[styles.category, { color: colors.textSecondary }]} numberOfLines={1}>
+          {product.category.toUpperCase()}
+        </Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
+          {product.title}
+        </Text>
+        <Text
+          style={[styles.stockLabel, { color: product.inStock ? colors.accent : colors.textSecondary }]}
+          numberOfLines={1}
+        >
+          {stock}
+        </Text>
+
+        <View style={styles.bottomRow}>
+          <Pressable
+            onPress={() => {
+              hapticFeedback.selection();
+              onQuickEditPrice(product);
+            }}
+            disabled={isSelectMode}
+            hitSlop={6}
+            style={[styles.pricePill, { borderColor: goldEdge }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit price for ${product.title}, now ${price}`}
+          >
+            <Text style={[styles.price, { color: colors.textPrimary }]} numberOfLines={1}>
+              {price}
             </Text>
-            <Text style={[styles.category, { color: colors.textSecondary }]}>{product.category}</Text>
+            {!isSelectMode && <Ionicons name="pencil" size={11} color={colors.gold} />}
+          </Pressable>
 
-            <View style={styles.priceRow}>
-              <Pressable
-                onPress={() => {
-                  hapticFeedback.selection();
-                  onQuickEditPrice(product);
-                }}
-                style={[
-                  styles.priceContainer,
-                  {
-                    backgroundColor: colors.bgRaised,
-                    borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit price for ${product.title}`}
-              >
-                <Text style={[styles.price, { color: colors.textPrimary }]}>
-                  <Text style={{ color: colors.gold, fontSize: 11, fontWeight: "700" }}>{product.currency} </Text>
-                  {product.price.toLocaleString()}
-                </Text>
-                <Ionicons name="pencil-outline" size={11} color={colors.gold} style={{ marginLeft: 4 }} />
-              </Pressable>
-
-              <View style={styles.stockToggle}>
-                <Text style={[styles.stockLabel, { color: product.inStock ? colors.accent : colors.textTertiary }]}>
-                  {product.inStock ? t("products.inStock") : t("products.outOfStock")}
-                </Text>
-                <Switch
-                  value={product.inStock}
-                  onValueChange={(val) => {
-                    hapticFeedback.selection();
-                    onToggleStock(product.id, val);
-                  }}
-                  trackColor={{
-                    false: colors.borderSubtle,
-                    true: colors.accent,
-                  }}
-                  thumbColor={isDark ? "#F3EBDD" : "#FFFFFF"}
-                  disabled={isSelectMode}
-                />
-              </View>
-            </View>
-          </View>
-
-          {!isSelectMode && (
-            <Pressable
-              onPress={() => {
-                hapticFeedback.selection();
-                router.push(`/products/${product.id}`);
-              }}
-              style={styles.detailChevron}
-              accessibilityRole="button"
-              accessibilityLabel={`View full details for ${product.title}`}
-            >
-              <Ionicons name="chevron-forward" size={18} color={colors.gold} />
-            </Pressable>
-          )}
+          <Switch
+            value={product.inStock}
+            onValueChange={(val) => {
+              hapticFeedback.selection();
+              onToggleStock(product.id, val);
+            }}
+            trackColor={{ false: colors.borderStrong, true: colors.accent }}
+            thumbColor={colors.bgSurface}
+            ios_backgroundColor={colors.borderStrong}
+            disabled={isSelectMode}
+            accessibilityLabel={`${product.title} in stock`}
+          />
         </View>
       </View>
     </Pressable>
@@ -178,89 +152,75 @@ export const ProductRowItem = memo(function ProductRowItem({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: tokens.spacing.sm + 2,
-    marginBottom: tokens.spacing.sm,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-  },
-  row: {
     flexDirection: "row",
     alignItems: "center",
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 12,
+    marginBottom: 12,
+    gap: 12,
   },
   checkbox: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 1.5,
-    marginRight: tokens.spacing.sm,
     alignItems: "center",
     justifyContent: "center",
   },
   thumbnail: {
-    width: 64,
-    height: 64,
-    borderRadius: 12,
+    width: 76,
+    height: 76,
+    borderRadius: 16,
     borderWidth: 1,
   },
-  thumbnailPlaceholder: {
-    width: 64,
-    height: 64,
-    borderRadius: 12,
+  thumbnailEmpty: {
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
+  },
+  thumbnailGlyph: {
+    fontSize: 26,
+    lineHeight: 32,
   },
   content: {
     flex: 1,
-    marginLeft: tokens.spacing.sm + 2,
-    justifyContent: "center",
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: "700",
-    letterSpacing: 0.2,
+    minWidth: 0,
+    gap: 3,
   },
   category: {
-    fontSize: 11,
-    marginTop: 2,
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 9.5,
+    letterSpacing: 1.1,
   },
-  priceRow: {
+  title: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14.5,
+    lineHeight: 19,
+  },
+  bottomRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: tokens.spacing.xs,
+    gap: 8,
+    marginTop: 4,
   },
-  priceContainer: {
+  pricePill: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: tokens.radii.full,
     borderWidth: 1,
+    flexShrink: 1,
   },
   price: {
-    fontSize: 13,
-    fontWeight: "700",
+    fontFamily: fontFamilies.display,
+    fontSize: 15,
     fontVariant: ["tabular-nums"],
   },
-  stockToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
   stockLabel: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 11,
-    fontWeight: "600",
-    marginRight: tokens.spacing.xs,
-  },
-  detailChevron: {
-    paddingHorizontal: 6,
-    paddingVertical: tokens.spacing.md,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

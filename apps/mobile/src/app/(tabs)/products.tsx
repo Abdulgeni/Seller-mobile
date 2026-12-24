@@ -16,7 +16,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { FlashList } from "@shopify/flash-list";
 import { defaultApiClient, queryKeys } from "@repo/api";
 import type { Product, ProductCategory } from "@repo/schemas";
-import { Button, hapticFeedback, Skeleton, tokens } from "@repo/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, EmptyState, fontFamilies, hapticFeedback, Skeleton, t, tokens } from "@repo/ui";
+import { parsePriceInput } from "../../features/products/catalogueFormat";
 import { ProductRowItem } from "../../features/products/ProductRowItem";
 import { useAppTheme } from "../../features/theme/ThemeContext";
 
@@ -38,7 +40,8 @@ const CATEGORY_CHIPS: CategoryChipOption[] = [
 ];
 
 export default function ProductsScreen(): React.JSX.Element {
-  const { isDark, colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -162,8 +165,8 @@ export default function ProductsScreen(): React.JSX.Element {
 
   const handleSavePrice = () => {
     if (!editingProduct) return;
-    const numPrice = Number(newPriceText);
-    if (isNaN(numPrice) || numPrice <= 0) {
+    const numPrice = parsePriceInput(newPriceText);
+    if (numPrice === null) {
       Alert.alert("Invalid Input", "Price must be a positive number.");
       return;
     }
@@ -226,8 +229,8 @@ export default function ProductsScreen(): React.JSX.Element {
   );
 
   const handleBatchAdjustPrice = useCallback(async () => {
-    const numPrice = Number(batchPriceText);
-    if (isNaN(numPrice) || numPrice <= 0 || selectedIds.length === 0) {
+    const numPrice = parsePriceInput(batchPriceText);
+    if (numPrice === null || selectedIds.length === 0) {
       Alert.alert("Invalid Input", "Please enter a valid positive price.");
       return;
     }
@@ -287,31 +290,53 @@ export default function ProductsScreen(): React.JSX.Element {
 
   const keyExtractor = useCallback((item: Product) => item.id, []);
 
+  const filtersActive = selectedCategory !== undefined || search.length > 0;
+  const categoryLabel = CATEGORY_CHIPS.find((c) => c.value === selectedCategory)?.label ?? CATEGORY_CHIPS[0]?.label ?? "";
+  const countLine = isLoading
+    ? t("common.loading")
+    : `${products.length} ${products.length === 1 ? "piece" : "pieces"} \u00B7 ${categoryLabel.toLowerCase()}`;
+  const allSelected = products.length > 0 && selectedIds.length === products.length;
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.bgCanvas }]}>
-      {/* Top Search & Actions Row */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.searchBar,
-            {
-              backgroundColor: colors.bgSurface,
-              borderColor: colors.borderSubtle,
-            },
-          ]}
+    <View style={[styles.container, { backgroundColor: colors.bgCanvas, paddingTop: Math.max(insets.top, 16) + 4 }]}>
+      {/* Title */}
+      <View style={styles.titleRow}>
+        <View style={styles.titleBlock}>
+          <Text style={[styles.countLine, { color: colors.textSecondary }]}>{countLine}</Text>
+          <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>Catalogue</Text>
+        </View>
+        <Pressable
+          onPress={() => {
+            hapticFeedback.buttonPress();
+            router.push("/products/create");
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t("products.newProduct")}
+          style={[styles.createButton, { backgroundColor: colors.gold }]}
         >
-          <Ionicons name="search-outline" size={17} color={colors.gold} style={{ marginRight: 6 }} />
+          <Ionicons name="add" size={18} color={colors.textInverse} />
+          <Text style={[styles.createButtonText, { color: colors.textInverse }]}>New</Text>
+        </Pressable>
+      </View>
+
+      {/* Search + bulk select */}
+      <View style={styles.searchRow}>
+        <View style={[styles.searchBar, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }]}>
+          <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
           <TextInput
-            placeholder="Search catalogue items..."
+            placeholder={t("products.searchPlaceholder")}
             placeholderTextColor={colors.textTertiary}
             value={search}
             onChangeText={setSearch}
             style={[styles.searchInput, { color: colors.textPrimary }]}
+            accessibilityLabel="Search the catalogue"
             autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
           />
           {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")} hitSlop={6}>
-              <Ionicons name="close-circle" size={15} color={colors.textTertiary} />
+            <Pressable onPress={() => setSearch("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+              <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
             </Pressable>
           )}
         </View>
@@ -322,466 +347,438 @@ export default function ProductsScreen(): React.JSX.Element {
             setIsSelectMode(!isSelectMode);
             setSelectedIds([]);
           }}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isSelectMode }}
+          accessibilityLabel={isSelectMode ? "Finish selecting" : "Select several products"}
           style={[
-            styles.actionButton,
+            styles.selectToggle,
             {
-              backgroundColor: isSelectMode ? (isDark ? "rgba(212, 175, 106, 0.2)" : "#F3E9D2") : colors.bgSurface,
+              backgroundColor: isSelectMode ? colors.goldSubtle : colors.bgSurface,
               borderColor: isSelectMode ? colors.gold : colors.borderSubtle,
             },
           ]}
         >
           <Ionicons
             name={isSelectMode ? "checkmark-done" : "checkbox-outline"}
-            size={16}
-            color={isSelectMode ? colors.gold : colors.textSecondary}
+            size={18}
+            color={isSelectMode ? colors.gold : colors.textPrimary}
           />
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            hapticFeedback.buttonPress();
-            router.push("/products/create");
-          }}
-          style={[styles.createButton, { backgroundColor: colors.gold }]}
-        >
-          <Ionicons name="add" size={18} color={isDark ? "#061A14" : "#FFFFFF"} />
-          <Text style={[styles.createButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>New</Text>
         </Pressable>
       </View>
 
-      {/* Bulk Selection Header */}
+      {/* Bulk selection header */}
       {isSelectMode && (
-        <View
-          style={[
-            styles.selectHeader,
-            {
-              backgroundColor: colors.bgSurface,
-              borderColor: colors.gold,
-            },
-          ]}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={[styles.selectHeader, { backgroundColor: colors.goldSubtle, borderColor: colors.gold }]}>
+          <View style={styles.selectCountRow}>
             <Ionicons name="layers-outline" size={16} color={colors.gold} />
             <Text style={[styles.selectCountText, { color: colors.gold }]}>
               {selectedIds.length} of {products.length} selected
             </Text>
           </View>
-
           <Pressable
             onPress={handleSelectAll}
-            style={[styles.selectAllBtn, { borderColor: colors.borderSubtle }]}
+            accessibilityRole="button"
+            style={[styles.selectAllBtn, { borderColor: colors.gold }]}
           >
             <Text style={[styles.selectAllText, { color: colors.textPrimary }]}>
-              {selectedIds.length === products.length ? "Deselect All" : "Select All"}
+              {allSelected ? "Deselect all" : "Select all"}
             </Text>
           </Pressable>
         </View>
       )}
 
-      {/* Category Filter Chips Horizontal Scroll */}
-      <View style={{ marginBottom: 10 }}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScroll}
-        >
+      {/* Category chips */}
+      <View style={styles.chipsWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
           {CATEGORY_CHIPS.map((chip) => {
             const isSelected = selectedCategory === chip.value;
+            const tint = isSelected ? colors.textInverse : colors.textPrimary;
             return (
               <Pressable
                 key={chip.label}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`Show ${chip.label.toLowerCase()}`}
                 onPress={() => {
                   hapticFeedback.selection();
                   setSelectedCategory(chip.value);
                 }}
                 style={[
-                  styles.categoryChip,
+                  styles.chip,
                   {
-                    backgroundColor: isSelected
-                      ? colors.gold
-                      : colors.bgSurface,
+                    backgroundColor: isSelected ? colors.gold : colors.bgSurface,
                     borderColor: isSelected ? colors.gold : colors.borderSubtle,
                   },
                 ]}
               >
-                <Ionicons
-                  name={chip.icon}
-                  size={13}
-                  color={isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary}
-                  style={{ marginRight: 5 }}
-                />
-                <Text
-                  style={[
-                    styles.categoryChipText,
-                    {
-                      color: isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary,
-                      fontWeight: isSelected ? "700" : "500",
-                    },
-                  ]}
-                >
-                  {chip.label}
-                </Text>
+                <Ionicons name={chip.icon} size={13} color={isSelected ? tint : colors.textSecondary} />
+                <Text style={[styles.chipText, isSelected ? styles.textBold : null, { color: tint }]}>{chip.label}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* Stale Cache Banner */}
+      {/* Offline cache notice */}
       {isStale && !isLoading && products.length > 0 && (
-        <View
-          style={[
-            styles.staleBanner,
-            {
-              backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#FBF4E4",
-              borderColor: colors.gold,
-            },
-          ]}
-        >
-          <Ionicons name="cloud-offline-outline" size={14} color={colors.gold} style={{ marginRight: 6 }} />
-          <Text style={[styles.staleText, { color: colors.gold }]}>
-            Offline cache active (showing cached products)
-          </Text>
+        <View style={[styles.staleBanner, { backgroundColor: colors.warningSubtle, borderColor: colors.warning }]}>
+          <Ionicons name="cloud-offline-outline" size={14} color={colors.warning} />
+          <Text style={[styles.staleText, { color: colors.warning }]}>Offline cache active (showing cached products)</Text>
         </View>
       )}
 
-      {/* Main Product List */}
+      {/* Product list */}
       {isLoading ? (
-        <View style={{ gap: tokens.spacing.sm, marginTop: tokens.spacing.sm }}>
-          <Skeleton height={88} borderRadius={16} />
-          <Skeleton height={88} borderRadius={16} />
-          <Skeleton height={88} borderRadius={16} />
+        <View style={styles.skeletons}>
+          <Skeleton height={100} borderRadius={tokens.radii.xl} />
+          <Skeleton height={100} borderRadius={tokens.radii.xl} />
+          <Skeleton height={100} borderRadius={tokens.radii.xl} />
         </View>
       ) : isError ? (
-        <View style={[styles.emptyContainer, { backgroundColor: colors.bgSurface }]}>
-          <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2" }]}>
-            <Ionicons name="alert-circle-outline" size={32} color={colors.critical} />
-          </View>
-          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Catalogue Sync Error</Text>
-          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-            {error instanceof Error ? error.message : "Failed to load products"}
-          </Text>
-          <Pressable
-            onPress={() => refetch()}
-            style={[styles.retryButton, { backgroundColor: colors.gold }]}
-          >
-            <Text style={[styles.retryButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
-              Retry Connection
-            </Text>
-          </Pressable>
-        </View>
+        <EmptyState
+          title="Catalogue sync error"
+          description={error instanceof Error ? error.message : "Failed to load products"}
+          actionTitle={t("common.retry")}
+          onAction={() => refetch()}
+        />
       ) : products.length === 0 ? (
-        <View style={[styles.emptyContainer, { backgroundColor: colors.bgSurface }]}>
-          <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
-            <Ionicons name="sparkles" size={36} color={colors.gold} />
-          </View>
-          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Halal Market Catalogue Empty</Text>
-          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-            Add certified Halal meats, organic spices, attar fragrances, and modest fashion to your catalogue.
-          </Text>
-          <Pressable
-            onPress={() => router.push("/products/create")}
-            style={[styles.retryButton, { backgroundColor: colors.gold }]}
-          >
-            <Text style={[styles.retryButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
-              + Add First Product
-            </Text>
-          </Pressable>
-        </View>
+        filtersActive ? (
+          <EmptyState
+            title="Nothing matches"
+            description="No pieces match this category and search."
+            actionTitle="Show all pieces"
+            onAction={() => {
+              hapticFeedback.selection();
+              setSelectedCategory(undefined);
+              setSearch("");
+            }}
+          />
+        ) : (
+          <EmptyState
+            title={t("products.empty")}
+            description="Add your first piece: a Habesha Kemis, a leather bag or a specialty coffee."
+            actionTitle={t("products.newProduct")}
+            onAction={() => router.push("/products/create")}
+          />
+        )
       ) : (
         <FlashList
           data={products}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
-          contentContainerStyle={{ paddingBottom: 130 }}
+          extraData={{ isSelectMode, selectedIds }}
+          contentContainerStyle={{ paddingBottom: isSelectMode ? 200 : 130 }}
           showsVerticalScrollIndicator={false}
         />
       )}
 
-      {/* Batch Operations Floating Bar */}
+      {/* Bulk actions: a floating capsule above the dock */}
       {isSelectMode && selectedIds.length > 0 && (
-        <View
-          style={[
-            styles.batchBar,
-            {
-              backgroundColor: isDark ? "rgba(11, 42, 33, 0.95)" : "rgba(255, 255, 255, 0.96)",
-              borderColor: colors.gold,
-            },
-          ]}
-        >
+        <View style={[styles.batchBar, { backgroundColor: colors.bgSurface, borderColor: colors.gold }]}>
           <Pressable
             onPress={() => handleBatchToggleStock(true)}
-            style={[styles.batchActionButton, { backgroundColor: isDark ? "rgba(63, 191, 143, 0.18)" : "#E3EFE8" }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Mark ${selectedIds.length} in stock`}
+            style={[styles.batchAction, { backgroundColor: colors.accentSubtle }]}
           >
-            <Ionicons name="checkmark-circle" size={15} color={colors.accent} />
-            <Text style={[styles.batchActionText, { color: colors.accent }]}>In Stock</Text>
+            <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
+            <Text style={[styles.batchActionText, { color: colors.accent }]}>In stock</Text>
           </Pressable>
-
           <Pressable
             onPress={() => handleBatchToggleStock(false)}
-            style={[styles.batchActionButton, { backgroundColor: isDark ? "rgba(239, 68, 68, 0.18)" : "#FEF2F2" }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Mark ${selectedIds.length} out of stock`}
+            style={[styles.batchAction, { backgroundColor: colors.criticalSubtle }]}
           >
-            <Ionicons name="close-circle" size={15} color={colors.critical} />
-            <Text style={[styles.batchActionText, { color: colors.critical }]}>Out Stock</Text>
+            <Ionicons name="close-circle" size={16} color={colors.critical} />
+            <Text style={[styles.batchActionText, { color: colors.critical }]}>Sold out</Text>
           </Pressable>
-
           <Pressable
             onPress={() => setIsBatchPriceModalVisible(true)}
-            style={[styles.batchActionButton, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.2)" : "#F3E9D2" }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Set one price for ${selectedIds.length} products`}
+            style={[styles.batchAction, { backgroundColor: colors.goldSubtle }]}
           >
-            <Ionicons name="pricetag" size={15} color={colors.gold} />
-            <Text style={[styles.batchActionText, { color: colors.gold }]}>Set Price</Text>
+            <Ionicons name="pricetag" size={16} color={colors.gold} />
+            <Text style={[styles.batchActionText, { color: colors.gold }]}>Set price</Text>
           </Pressable>
         </View>
       )}
 
-      {/* Quick Edit Single Price Modal */}
-      <Modal
+      {/* Edit one price */}
+      <PriceSheet
         visible={!!editingProduct}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditingProduct(null)}
-      >
-        <View style={[styles.modalOverlay, { backgroundColor: isDark ? "rgba(0, 0, 0, 0.75)" : "rgba(6, 26, 20, 0.5)" }]}>
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: colors.bgSurface,
-                borderColor: colors.gold,
-              },
-            ]}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <Ionicons name="pricetag-outline" size={20} color={colors.gold} />
-              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Edit Price</Text>
-            </View>
-            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-              {editingProduct?.title}
-            </Text>
+        title="Edit price"
+        subtitle={editingProduct?.title ?? ""}
+        value={newPriceText}
+        onChangeText={setNewPriceText}
+        placeholder="New price"
+        confirmTitle="Save price"
+        onCancel={() => setEditingProduct(null)}
+        onConfirm={handleSavePrice}
+      />
 
-            <View style={[styles.modalInputWrap, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
-              <Text style={{ color: colors.gold, fontWeight: "700", marginRight: 6 }}>ETB</Text>
-              <TextInput
-                value={newPriceText}
-                onChangeText={setNewPriceText}
-                keyboardType="numeric"
-                placeholder="New price in ETB"
-                placeholderTextColor={colors.textTertiary}
-                style={[styles.modalInput, { color: colors.textPrimary }]}
-              />
-            </View>
-
-            <View style={styles.modalButtons}>
-              <Pressable
-                onPress={() => setEditingProduct(null)}
-                style={[styles.modalCancelBtn, { borderColor: colors.borderSubtle }]}
-              >
-                <Text style={{ color: colors.textSecondary, fontWeight: "600" }}>Cancel</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleSavePrice}
-                style={[styles.modalSaveBtn, { backgroundColor: colors.gold }]}
-              >
-                <Text style={{ color: isDark ? "#061A14" : "#FFFFFF", fontWeight: "700" }}>
-                  Save Price
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Batch Price Adjustment Modal */}
-      <Modal
+      {/* One price for several products */}
+      <PriceSheet
         visible={isBatchPriceModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsBatchPriceModalVisible(false)}
-      >
-        <View style={[styles.modalOverlay, { backgroundColor: isDark ? "rgba(0, 0, 0, 0.75)" : "rgba(6, 26, 20, 0.5)" }]}>
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: colors.bgSurface,
-                borderColor: colors.gold,
-              },
-            ]}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <Ionicons name="sparkles" size={20} color={colors.gold} />
-              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Batch Price Adjustment</Text>
+        title="Set one price"
+        subtitle={`Applies to ${selectedIds.length} selected ${selectedIds.length === 1 ? "piece" : "pieces"}`}
+        value={batchPriceText}
+        onChangeText={setBatchPriceText}
+        placeholder="Unit price"
+        confirmTitle="Apply to all"
+        onCancel={() => setIsBatchPriceModalVisible(false)}
+        onConfirm={handleBatchAdjustPrice}
+      />
+    </View>
+  );
+}
+
+interface PriceSheetProps {
+  visible: boolean;
+  title: string;
+  subtitle: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder: string;
+  confirmTitle: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+/** The price editor used for one product and for a bulk selection. */
+function PriceSheet({
+  visible,
+  title,
+  subtitle,
+  value,
+  onChangeText,
+  placeholder,
+  confirmTitle,
+  onCancel,
+  onConfirm,
+}: PriceSheetProps): React.JSX.Element {
+  const { isDark, colors } = useAppTheme();
+  const isValid = parsePriceInput(value) !== null;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={[styles.modalOverlay, { backgroundColor: colors.bgOverlay }]}>
+        <View
+          style={[
+            styles.modalCard,
+            { backgroundColor: colors.bgSurface, borderColor: isDark ? "rgba(212, 175, 106, 0.36)" : "rgba(142, 106, 40, 0.28)" },
+          ]}
+        >
+          <View style={styles.modalTitleRow}>
+            <Ionicons name="pricetag-outline" size={18} color={colors.gold} />
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>{title}</Text>
+          </View>
+          <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+            {subtitle}
+          </Text>
+
+          <View style={[styles.modalInputWrap, { backgroundColor: colors.bgRaised, borderColor: isValid || value.length === 0 ? colors.borderSubtle : colors.critical }]}>
+            <Text style={[styles.modalCurrency, { color: colors.gold }]}>ETB</Text>
+            <TextInput
+              value={value}
+              onChangeText={onChangeText}
+              keyboardType="decimal-pad"
+              placeholder={placeholder}
+              placeholderTextColor={colors.textTertiary}
+              style={[styles.modalInput, { color: colors.textPrimary }]}
+              accessibilityLabel={`${title}, in birr`}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={onConfirm}
+            />
+          </View>
+          {!isValid && value.length > 0 && (
+            <Text style={[styles.modalError, { color: colors.critical }]}>Enter a price above zero, e.g. 24,500</Text>
+          )}
+
+          <View style={styles.modalButtons}>
+            <View style={styles.modalButton}>
+              <Button title={t("common.cancel")} variant="outline" onPress={onCancel} />
             </View>
-            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-              Applying update across {selectedIds.length} selected Halal Market items
-            </Text>
-
-            <View style={[styles.modalInputWrap, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
-              <Text style={{ color: colors.gold, fontWeight: "700", marginRight: 6 }}>ETB</Text>
-              <TextInput
-                value={batchPriceText}
-                onChangeText={setBatchPriceText}
-                keyboardType="numeric"
-                placeholder="Unit price in ETB"
-                placeholderTextColor={colors.textTertiary}
-                style={[styles.modalInput, { color: colors.textPrimary }]}
-              />
-            </View>
-
-            <View style={styles.modalButtons}>
-              <Pressable
-                onPress={() => setIsBatchPriceModalVisible(false)}
-                style={[styles.modalCancelBtn, { borderColor: colors.borderSubtle }]}
-              >
-                <Text style={{ color: colors.textSecondary, fontWeight: "600" }}>Cancel</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleBatchAdjustPrice}
-                style={[styles.modalSaveBtn, { backgroundColor: colors.gold }]}
-              >
-                <Text style={{ color: isDark ? "#061A14" : "#FFFFFF", fontWeight: "700" }}>
-                  Apply to All
-                </Text>
-              </Pressable>
+            <View style={styles.modalButton}>
+              <Button title={confirmTitle} variant="gold" disabled={!isValid} onPress={onConfirm} />
             </View>
           </View>
         </View>
-      </Modal>
-    </View>
+      </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: tokens.spacing.md,
-    paddingTop: tokens.spacing.sm,
+    paddingHorizontal: 20,
   },
-  topRow: {
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  titleBlock: {
+    gap: 2,
+    flexShrink: 1,
+  },
+  countLine: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12.5,
+  },
+  screenTitle: {
+    fontFamily: fontFamilies.display,
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -0.6,
+  },
+  createButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginBottom: tokens.spacing.xs,
+    gap: 4,
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: tokens.radii.full,
+    marginBottom: 2,
+  },
+  createButtonText: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
   searchBar: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: tokens.spacing.sm,
-    height: 42,
+    gap: 10,
+    height: 50,
+    paddingHorizontal: 16,
     borderRadius: tokens.radii.full,
     borderWidth: 1,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontFamily: fontFamilies.body,
+    fontSize: 14,
     paddingVertical: 0,
   },
-  actionButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  selectToggle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  createButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    height: 42,
-    paddingHorizontal: 14,
-    borderRadius: tokens.radii.full,
-    gap: 4,
-  },
-  createButtonText: {
-    fontSize: 13,
-    fontWeight: "700",
   },
   selectHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: tokens.radii.lg,
     borderWidth: 1,
-    marginBottom: tokens.spacing.xs,
+    marginTop: 10,
+  },
+  selectCountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   selectCountText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 13,
   },
   selectAllBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    minHeight: 36,
+    justifyContent: "center",
+    paddingHorizontal: 14,
     borderRadius: tokens.radii.full,
     borderWidth: 1,
   },
   selectAllText: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 12.5,
   },
-  categoryScroll: {
-    gap: tokens.spacing.xs,
-    paddingVertical: 4,
+  chipsWrap: {
+    marginTop: 12,
+    marginBottom: 12,
+    marginHorizontal: -20,
   },
-  categoryChip: {
+  chipsScroll: {
+    gap: 8,
+    paddingHorizontal: 20,
+  },
+  chip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: tokens.radii.full,
     borderWidth: 1,
   },
-  categoryChipText: {
-    fontSize: 12,
+  chipText: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13,
+  },
+  textBold: {
+    fontFamily: fontFamilies.bodyBold,
   },
   staleBanner: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 7,
-    paddingHorizontal: tokens.spacing.sm,
-    borderRadius: tokens.radii.sm,
-    marginBottom: tokens.spacing.xs,
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: tokens.radii.md,
     borderLeftWidth: 3,
+    marginBottom: 10,
   },
   staleText: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 11.5,
+    flexShrink: 1,
+  },
+  skeletons: {
+    gap: 12,
   },
   batchBar: {
     position: "absolute",
-    bottom: 96,
-    left: tokens.spacing.md,
-    right: tokens.spacing.md,
-    padding: 10,
-    borderRadius: 24,
-    borderWidth: 1.5,
+    bottom: 104,
+    left: 16,
+    right: 16,
+    padding: 8,
+    borderRadius: 28,
+    borderWidth: 1,
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
     gap: 8,
-    elevation: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
+    elevation: 10,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
   },
-  batchActionButton: {
+  batchAction: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 10,
-    borderRadius: 16,
     gap: 5,
+    minHeight: 44,
+    borderRadius: 22,
   },
   batchActionText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 12.5,
   },
   modalOverlay: {
     flex: 1,
@@ -789,82 +786,58 @@ const styles = StyleSheet.create({
     padding: tokens.spacing.lg,
   },
   modalCard: {
-    borderRadius: 20,
-    borderWidth: 1.5,
+    borderRadius: 28,
+    borderWidth: 1,
     padding: tokens.spacing.lg,
   },
+  modalTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   modalTitle: {
-    fontSize: 17,
-    fontWeight: "700",
+    fontFamily: fontFamilies.display,
+    fontSize: 22,
+    letterSpacing: -0.3,
   },
   modalSubtitle: {
+    fontFamily: fontFamilies.body,
     fontSize: 13,
+    lineHeight: 18,
+    marginTop: 4,
     marginBottom: tokens.spacing.md,
   },
   modalInputWrap: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
+    height: 58,
     paddingHorizontal: tokens.spacing.md,
-    height: 48,
-    borderRadius: 12,
+    borderRadius: tokens.radii.lg,
     borderWidth: 1,
-    marginBottom: tokens.spacing.md,
+  },
+  modalCurrency: {
+    fontFamily: fontFamilies.display,
+    fontSize: 18,
   },
   modalInput: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: "600",
+    fontFamily: fontFamilies.display,
+    fontSize: 24,
+    fontVariant: ["tabular-nums"],
     paddingVertical: 0,
+  },
+  modalError: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12,
+    marginTop: 6,
   },
   modalButtons: {
     flexDirection: "row",
-    justifyContent: "flex-end",
     gap: 10,
+    marginTop: tokens.spacing.md,
   },
-  modalCancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: tokens.radii.full,
-    borderWidth: 1,
-  },
-  modalSaveBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: tokens.radii.full,
-  },
-  emptyContainer: {
-    marginTop: tokens.spacing.xl,
-    padding: tokens.spacing.xl,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyIconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: tokens.spacing.md,
-  },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 18,
-    marginBottom: tokens.spacing.md,
-  },
-  retryButton: {
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.sm,
-    borderRadius: tokens.radii.full,
-  },
-  retryButtonText: {
-    fontSize: 13,
-    fontWeight: "700",
+  modalButton: {
+    flex: 1,
   },
 });

@@ -42,7 +42,7 @@ export default function TabsLayout(): React.JSX.Element {
         name="products"
         options={{
           title: t("nav.products"),
-          ...themedHeader,
+          headerShown: false,
         }}
       />
       <Tabs.Screen
