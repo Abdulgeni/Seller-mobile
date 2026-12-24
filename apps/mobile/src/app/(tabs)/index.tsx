@@ -126,19 +126,19 @@ export default function DashboardScreen(): React.JSX.Element {
                 styles.themeTogglePill,
                 {
                   backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : tokens.colors.light.bgRaised,
-                  borderColor: isDark ? tokens.colors.light.gold : tokens.colors.light.borderSubtle,
+                  borderColor: isDark ? tokens.colors.dark.gold : tokens.colors.light.borderSubtle,
                 },
               ]}
             >
               <Ionicons
                 name={isDark ? "moon" : "sunny"}
                 size={14}
-                color={isDark ? tokens.colors.light.gold : tokens.colors.light.contentPrimary}
+                color={isDark ? tokens.colors.dark.gold : tokens.colors.light.contentPrimary}
               />
               <Text
                 style={[
                   styles.themeToggleText,
-                  { color: isDark ? tokens.colors.light.gold : tokens.colors.light.contentPrimary },
+                  { color: isDark ? tokens.colors.dark.gold : tokens.colors.light.contentPrimary },
                 ]}
               >
                 {isDark ? "Night" : "Day"}

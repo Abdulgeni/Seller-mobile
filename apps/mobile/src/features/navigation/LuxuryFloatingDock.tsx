@@ -9,9 +9,10 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { hapticFeedback, tokens } from "@repo/ui";
+import { fontFamilies, hapticFeedback, tokens } from "@repo/ui";
 import { useNotificationStore } from "../notifications/notificationStore";
 import { StorefrontPreviewModal } from "../storefront/StorefrontPreviewModal";
+import { useAppTheme } from "../theme/ThemeContext";
 import { LuxuryQuickActionModal } from "./LuxuryQuickActionModal";
 
 export type LuxuryFloatingDockProps = NonNullable<
@@ -56,9 +57,60 @@ const TAB_CONFIGS: Record<string, TabItemConfig> = {
   },
 };
 
+// Colours for the dock in each palette. Gold marks the active tab and the centre action;
+// every text and icon colour here keeps at least 4.5:1 against the capsule.
+export interface DockPalette {
+  capsule: string;
+  border: string;
+  active: string;
+  inactive: string;
+  activePill: string;
+  centerFill: string;
+  centerRing: string;
+  centerGlyph: string;
+  badgeFill: string;
+  badgeText: string;
+  shadow: string;
+}
+
+export function dockPalette(isDark: boolean): DockPalette {
+  if (isDark) {
+    const c = tokens.colors.dark;
+    return {
+      capsule: "rgba(11, 42, 33, 0.97)",
+      border: "rgba(212, 175, 106, 0.30)",
+      active: c.gold,
+      inactive: c.textSecondary,
+      activePill: "rgba(212, 175, 106, 0.10)",
+      centerFill: c.gold,
+      centerRing: "rgba(212, 175, 106, 0.35)",
+      centerGlyph: c.textInverse,
+      badgeFill: c.critical,
+      badgeText: c.textInverse,
+      shadow: "#000000",
+    };
+  }
+  const c = tokens.colors.light;
+  return {
+    capsule: "rgba(255, 253, 248, 0.97)",
+    border: "rgba(142, 106, 40, 0.26)",
+    active: c.gold,
+    inactive: c.textSecondary,
+    activePill: "rgba(142, 106, 40, 0.09)",
+    centerFill: c.gold,
+    centerRing: "rgba(142, 106, 40, 0.28)",
+    centerGlyph: c.textInverse,
+    badgeFill: c.critical,
+    badgeText: c.textInverse,
+    shadow: "#2A1F0A",
+  };
+}
+
 export function LuxuryFloatingDock(props: LuxuryFloatingDockProps): React.JSX.Element {
   const { state, navigateToTab, emitter, insets: propInsets } = props;
   const safeAreaInsets = useSafeAreaInsets();
+  const { isDark } = useAppTheme();
+  const palette = dockPalette(isDark);
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const [quickActionVisible, setQuickActionVisible] = useState(false);
   const [storefrontVisible, setStorefrontVisible] = useState(false);
@@ -102,7 +154,7 @@ export function LuxuryFloatingDock(props: LuxuryFloatingDockProps): React.JSX.El
     setQuickActionVisible(true);
   };
 
-  // Divide routes into left 2 and right 2 around center button
+  // Two tabs either side of the centre action
   const leftRoutes = state.routes.slice(0, 2);
   const rightRoutes = state.routes.slice(2, 4);
 
@@ -117,30 +169,28 @@ export function LuxuryFloatingDock(props: LuxuryFloatingDockProps): React.JSX.El
 
     const isOrdersTab = route.name === "orders";
     const showBadge = isOrdersTab && unreadCount > 0;
+    const tint = isFocused ? palette.active : palette.inactive;
 
     return (
       <TouchableOpacity
         key={route.key}
         accessibilityRole="button"
         accessibilityState={isFocused ? { selected: true } : {}}
-        accessibilityLabel={config.label}
+        accessibilityLabel={showBadge ? `${config.label}, ${unreadCount} new` : config.label}
         testID={`tab-${route.name}`}
         onPress={() => handleTabPress(route.key, route.name, isFocused)}
         activeOpacity={0.7}
-        style={[
-          styles.tabButton,
-          isFocused ? styles.tabButtonActive : styles.tabButtonInactive,
-        ]}
+        style={[styles.tabButton, { backgroundColor: isFocused ? palette.activePill : "transparent" }]}
       >
         <View style={styles.iconContainer}>
           <Ionicons
             name={isFocused ? config.activeIcon : config.inactiveIcon}
-            size={20}
-            color={isFocused ? tokens.colors.light.gold : tokens.colors.dark.textSecondary}
+            size={21}
+            color={tint}
           />
           {showBadge && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>
+            <View style={[styles.badge, { backgroundColor: palette.badgeFill, borderColor: palette.capsule }]}>
+              <Text style={[styles.badgeText, { color: palette.badgeText }]}>
                 {unreadCount > 99 ? "99+" : unreadCount}
               </Text>
             </View>
@@ -148,16 +198,11 @@ export function LuxuryFloatingDock(props: LuxuryFloatingDockProps): React.JSX.El
         </View>
 
         <Text
-          style={[
-            styles.tabLabel,
-            isFocused ? styles.tabLabelActive : styles.tabLabelInactive,
-          ]}
+          style={[styles.tabLabel, isFocused ? styles.tabLabelActive : styles.tabLabelInactive, { color: tint }]}
           numberOfLines={1}
         >
           {config.label}
         </Text>
-
-        {isFocused && <View style={styles.activeDot} />}
       </TouchableOpacity>
     );
   };
@@ -174,24 +219,31 @@ export function LuxuryFloatingDock(props: LuxuryFloatingDockProps): React.JSX.El
           { paddingBottom: dockBottomMargin },
         ]}
       >
-        <View style={styles.dockCapsule}>
+        <View
+          style={[
+            styles.dockCapsule,
+            { backgroundColor: palette.capsule, borderColor: palette.border, shadowColor: palette.shadow },
+          ]}
+        >
           {/* Left tabs (Market & Orders) */}
           <View style={styles.tabsHalf}>
             {leftRoutes.map((route: TabRoute, idx: number) => renderTab(route, idx))}
           </View>
 
-          {/* Elevated Sovereign Gold Center Action Button */}
+          {/* Gold centre action */}
           <View style={styles.centerButtonAnchor}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Halal Market Quick Action Center"
-              testID="luxury-dock-center-action"
-              onPress={handleCenterActionPress}
-              activeOpacity={0.85}
-              style={styles.centerButton}
-            >
-              <Text style={styles.centerButtonGlyph}>۞</Text>
-            </TouchableOpacity>
+            <View style={[styles.centerRing, { borderColor: palette.centerRing }]}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Halal Market Quick Action Center"
+                testID="luxury-dock-center-action"
+                onPress={handleCenterActionPress}
+                activeOpacity={0.85}
+                style={[styles.centerButton, { backgroundColor: palette.centerFill }]}
+              >
+                <Text style={[styles.centerButtonGlyph, { color: palette.centerGlyph }]}>{"\u06DE"}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Right tabs (Catalogue & Ops) */}
@@ -201,7 +253,7 @@ export function LuxuryFloatingDock(props: LuxuryFloatingDockProps): React.JSX.El
         </View>
       </View>
 
-      {/* Luxury Quick Action Hub */}
+      {/* Quick Action Hub */}
       <LuxuryQuickActionModal
         visible={quickActionVisible}
         onClose={() => setQuickActionVisible(false)}
@@ -223,7 +275,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -233,22 +285,19 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     width: "100%",
     maxWidth: 440,
-    height: 64,
-    backgroundColor: tokens.colors.dark.bgSurface,
-    borderRadius: 32,
+    height: 68,
+    borderRadius: 34,
     borderWidth: 1,
-    borderColor: "rgba(194, 154, 78, 0.28)",
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     ...(Platform?.select
       ? Platform.select({
           ios: {
-            shadowColor: tokens.colors.light.textPrimary,
-            shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.35,
-            shadowRadius: 18,
+            shadowOffset: { width: 0, height: 14 },
+            shadowOpacity: 0.28,
+            shadowRadius: 22,
           },
           android: {
-            elevation: 16,
+            elevation: 14,
           },
           default: {},
         })
@@ -263,96 +312,70 @@ const styles = StyleSheet.create({
   tabButton: {
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 52,
+    minWidth: 60,
     paddingVertical: 6,
     paddingHorizontal: 8,
-    borderRadius: 16,
-    minWidth: 64,
-  },
-  tabButtonActive: {
-    backgroundColor: "rgba(194, 154, 78, 0.12)",
-  },
-  tabButtonInactive: {
-    backgroundColor: "transparent",
+    borderRadius: 20,
   },
   iconContainer: {
     position: "relative",
     alignItems: "center",
     justifyContent: "center",
-    height: 22,
+    height: 23,
   },
   tabLabel: {
-    fontSize: 10,
-    marginTop: 2,
+    fontSize: 10.5,
+    marginTop: 3,
     letterSpacing: 0.2,
   },
   tabLabelActive: {
-    fontWeight: "700",
-    color: tokens.colors.light.gold,
+    fontFamily: fontFamilies.bodyBold,
   },
   tabLabelInactive: {
-    fontWeight: "500",
-    color: tokens.colors.dark.textSecondary,
-  },
-  activeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: tokens.colors.light.gold,
-    marginTop: 2,
+    fontFamily: fontFamilies.bodySemiBold,
   },
   badge: {
     position: "absolute",
-    top: -4,
-    right: -10,
-    backgroundColor: tokens.colors.light.critical,
-    borderRadius: 8,
+    top: -5,
+    right: -11,
+    borderRadius: 9,
+    borderWidth: 2,
     paddingHorizontal: 4,
-    paddingVertical: 1,
-    minWidth: 16,
+    minWidth: 18,
+    height: 18,
     alignItems: "center",
     justifyContent: "center",
   },
   badgeText: {
-    color: tokens.colors.light.textInverse,
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 9,
-    fontWeight: "800",
+    lineHeight: 12,
   },
   centerButtonAnchor: {
     alignItems: "center",
     justifyContent: "center",
-    width: 58,
-    height: 64,
+    width: 64,
+    height: 68,
+  },
+  centerRing: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   centerButton: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: tokens.colors.light.gold,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 3,
-    borderColor: tokens.colors.dark.bgSurface,
-    marginTop: -18,
-    ...(Platform?.select
-      ? Platform.select({
-          ios: {
-            shadowColor: tokens.colors.light.gold,
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.45,
-            shadowRadius: 10,
-          },
-          android: {
-            elevation: 8,
-          },
-          default: {},
-        })
-      : {}),
   },
   centerButtonGlyph: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: tokens.colors.light.textInverse,
-    lineHeight: 26,
+    fontSize: 24,
+    lineHeight: 28,
     textAlign: "center",
   },
 });

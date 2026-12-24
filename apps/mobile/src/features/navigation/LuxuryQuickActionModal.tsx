@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { hapticFeedback, tokens } from "@repo/ui";
+import { fontFamilies, hapticFeedback, tokens } from "@repo/ui";
 import { useCommandPaletteStore } from "../command/commandStore";
 import { useAppTheme } from "../theme/ThemeContext";
 
@@ -201,13 +201,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   title: {
-    fontSize: 18,
-    fontWeight: "800",
-    letterSpacing: 0.3,
+    fontFamily: fontFamilies.display,
+    fontSize: 20,
+    letterSpacing: -0.2,
   },
   subtitle: {
-    fontSize: 12,
-    marginTop: 2,
+    fontFamily: fontFamilies.body,
+    fontSize: 12.5,
+    marginTop: 3,
   },
   actionList: {
     gap: tokens.spacing.sm,
@@ -238,8 +239,8 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   actionTitle: {
-    fontSize: 13,
-    fontWeight: "700",
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
   },
   actionBadge: {
     paddingHorizontal: 7,
@@ -247,12 +248,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   actionBadgeText: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.2,
+    letterSpacing: 0.4,
   },
   actionSubtitle: {
-    fontSize: 11,
+    fontFamily: fontFamilies.body,
+    fontSize: 12,
   },
   dismissButton: {
     borderRadius: tokens.radii.full,
@@ -261,7 +263,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dismissText: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 14,
-    fontWeight: "700",
   },
 });

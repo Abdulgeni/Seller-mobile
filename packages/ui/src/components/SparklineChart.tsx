@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { tokens } from "../tokens";
+import { useUiScheme } from "../theme";
+import { colorTokens, fontFamilies, tokens } from "../tokens";
 
 export interface SparklinePoint {
   value: number;
@@ -12,10 +13,13 @@ export interface SparklineChartProps {
   height?: number;
 }
 
+// The peak bar is drawn in gold, the brand's colour for money; the rest stay quiet.
 export function SparklineChart({
   data,
   height = 54,
 }: SparklineChartProps): React.JSX.Element {
+  const c = colorTokens[useUiScheme()];
+
   if (data.length === 0) {
     return <View style={{ height }} />;
   }
@@ -37,19 +41,19 @@ export function SparklineChart({
 
           return (
             <View key={idx} style={styles.barWrapper}>
-              {isPeak && <View style={styles.peakDot} />}
+              {isPeak && <View style={[styles.peakDot, { backgroundColor: c.gold }]} />}
               <View
                 style={[
                   styles.bar,
                   {
                     height: barHeight,
-                    backgroundColor: isPeak
-                      ? tokens.colors.light.accent
-                      : tokens.colors.light.borderStrong,
+                    backgroundColor: isPeak ? c.gold : c.borderStrong,
                   },
                 ]}
               />
-              {point.label && <Text style={styles.barLabel}>{point.label}</Text>}
+              {point.label && (
+                <Text style={[styles.barLabel, { color: isPeak ? c.gold : c.textSecondary }]}>{point.label}</Text>
+              )}
             </View>
           );
         })}
@@ -80,7 +84,6 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: tokens.radii.full,
-    backgroundColor: tokens.colors.light.accent,
     marginBottom: 2,
   },
   bar: {
@@ -88,8 +91,8 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radii.sm,
   },
   barLabel: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 9,
-    color: tokens.colors.light.contentSecondary,
     marginTop: 4,
   },
 });

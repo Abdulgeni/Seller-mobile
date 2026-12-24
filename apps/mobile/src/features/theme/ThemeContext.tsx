@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { useColorScheme } from "react-native";
-import { colorTokens, hapticFeedback, tokens } from "@repo/ui";
+import { colorTokens, hapticFeedback, tokens, UiSchemeProvider } from "@repo/ui";
 import { type AppearanceMode, useSettingsStore } from "../settings/settingsStore";
 
 export type ResolvedTheme = "light" | "dark";
@@ -54,7 +54,11 @@ export function ThemeProvider({ children }: ThemeProviderProps): React.JSX.Eleme
     [theme, isDark, appearanceMode, colors, setAppearanceMode]
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <UiSchemeProvider scheme={theme}>{children}</UiSchemeProvider>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useAppTheme(): ThemeContextValue {
