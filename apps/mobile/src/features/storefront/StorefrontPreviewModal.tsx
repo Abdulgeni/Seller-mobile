@@ -73,7 +73,7 @@ export function StorefrontPreviewModal({
               hapticFeedback.buttonPress();
               onClose();
             }}
-            style={[styles.backButton, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.2)" : "#02241C", borderColor: colors.gold }]}
+            style={[styles.backButton, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.2)" : "#02241C", borderColor: colors.gold }]}
             activeOpacity={0.8}
           >
             <Ionicons name="arrow-back" size={17} color={colors.gold} />
@@ -103,7 +103,7 @@ export function StorefrontPreviewModal({
           style={[
             styles.previewModeBanner,
             {
-              backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#ECFDF5",
+              backgroundColor: isDark ? "rgba(63, 191, 143, 0.12)" : "#E3EFE8",
               borderBottomColor: colors.borderSubtle,
             },
           ]}
@@ -116,7 +116,7 @@ export function StorefrontPreviewModal({
 
         {/* Store Profile Header */}
         <View style={[styles.storeHeader, { backgroundColor: colors.bgSurface, borderBottomColor: colors.borderSubtle }]}>
-          <View style={[styles.storeAvatar, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7", borderColor: colors.gold }]}>
+          <View style={[styles.storeAvatar, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2", borderColor: colors.gold }]}>
             <Text style={[styles.avatarText, { color: colors.gold }]}>۞</Text>
           </View>
           <View style={styles.storeMeta}>
@@ -152,7 +152,7 @@ export function StorefrontPreviewModal({
                   styles.productCard,
                   {
                     backgroundColor: colors.bgSurface,
-                    borderColor: isDark ? "rgba(245, 158, 11, 0.2)" : "rgba(217, 119, 6, 0.16)",
+                    borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
                   },
                 ]}
               >
@@ -173,7 +173,7 @@ export function StorefrontPreviewModal({
                   </Text>
                   <TouchableOpacity
                     onPress={() => handleAddToCart(item)}
-                    style={[styles.addToBagBtn, { borderColor: colors.gold, backgroundColor: isDark ? "rgba(245, 158, 11, 0.1)" : "#FFFBEB" }]}
+                    style={[styles.addToBagBtn, { borderColor: colors.gold, backgroundColor: isDark ? "rgba(212, 175, 106, 0.1)" : "#FBF4E4" }]}
                   >
                     <Ionicons name="bag-add-outline" size={13} color={colors.gold} />
                     <Text style={[styles.addToBagBtnText, { color: colors.gold }]}>Add to Bag</Text>
@@ -191,7 +191,7 @@ export function StorefrontPreviewModal({
               styles.floatingCartBar,
               {
                 bottom: bottomInset,
-                backgroundColor: isDark ? "rgba(18, 22, 34, 0.96)" : "#0A0D14",
+                backgroundColor: isDark ? "rgba(11, 42, 33, 0.96)" : "#061A14",
                 borderColor: colors.gold,
               },
             ]}
@@ -211,8 +211,8 @@ export function StorefrontPreviewModal({
               onPress={handleSimulateCheckout}
               style={[styles.checkoutButton, { backgroundColor: colors.gold }]}
             >
-              <Ionicons name="card-outline" size={16} color={isDark ? "#0A0D14" : "#FFFFFF"} />
-              <Text style={[styles.checkoutButtonText, { color: isDark ? "#0A0D14" : "#FFFFFF" }]}>
+              <Ionicons name="card-outline" size={16} color={isDark ? "#061A14" : "#FFFFFF"} />
+              <Text style={[styles.checkoutButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
                 Instant Checkout
               </Text>
             </TouchableOpacity>
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   cartCountBadge: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#9BA5B7",
+    color: "#B9B19F",
   },
   cartPriceTotal: {
     fontSize: 16,

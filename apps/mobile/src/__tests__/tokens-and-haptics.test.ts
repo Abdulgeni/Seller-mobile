@@ -12,16 +12,16 @@ import { describe, expect, it } from "vitest";
 
 describe("Atelier Design System & Token Engine (Loop 1)", () => {
   it("exports valid semantic light and dark palettes conforming to the 5% accent rule", () => {
-    expect(tokens.colors.light.accent).toBe("#059669"); // Viridian Emerald
-    expect(tokens.colors.dark.accent).toBe("#10B981");
+    expect(tokens.colors.light.accent).toBe("#0F6B4E"); // Deep Emerald ink
+    expect(tokens.colors.dark.accent).toBe("#3FBF8F");
 
-    expect(tokens.colors.light.gold).toBe("#D97706"); // Sovereign Gold
-    expect(tokens.colors.dark.gold).toBe("#F59E0B");
+    expect(tokens.colors.light.gold).toBe("#8A6424"); // Antique Gold ink
+    expect(tokens.colors.dark.gold).toBe("#D4AF6A");
 
     // Canvas must not be pure black (#000000) or pure white (#ffffff)
     expect(tokens.colors.dark.bgCanvas).not.toBe("#000000");
-    expect(tokens.colors.dark.bgCanvas).toBe("#0A0D14");
-    expect(tokens.colors.light.bgCanvas).toBe("#F8F9FC");
+    expect(tokens.colors.dark.bgCanvas).toBe("#061A14");
+    expect(tokens.colors.light.bgCanvas).toBe("#F6F1E7");
   });
 
   it("exports backward-compatible alias keys for Phase 1 components", () => {

@@ -99,7 +99,7 @@ export default function DashboardScreen(): React.JSX.Element {
               style={[
                 styles.emblemBadge,
                 {
-                  backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : tokens.colors.light.goldSubtle,
+                  backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : tokens.colors.light.goldSubtle,
                   borderColor: tokens.colors.light.gold,
                 },
               ]}
@@ -125,7 +125,7 @@ export default function DashboardScreen(): React.JSX.Element {
               style={[
                 styles.themeTogglePill,
                 {
-                  backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : tokens.colors.light.bgRaised,
+                  backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : tokens.colors.light.bgRaised,
                   borderColor: isDark ? tokens.colors.light.gold : tokens.colors.light.borderSubtle,
                 },
               ]}
@@ -199,7 +199,7 @@ export default function DashboardScreen(): React.JSX.Element {
                 styles.headerIconButton,
                 styles.headerStorefrontButton,
                 {
-                  backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : tokens.colors.light.goldSubtle,
+                  backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : tokens.colors.light.goldSubtle,
                   borderColor: tokens.colors.light.gold,
                 },
               ]}
@@ -214,7 +214,7 @@ export default function DashboardScreen(): React.JSX.Element {
           style={[
             styles.marketStatusPill,
             {
-              backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : tokens.colors.light.accentSubtle,
+              backgroundColor: isDark ? "rgba(63, 191, 143, 0.12)" : tokens.colors.light.accentSubtle,
               borderColor: tokens.colors.light.accent,
             },
           ]}
@@ -232,7 +232,7 @@ export default function DashboardScreen(): React.JSX.Element {
           styles.treasuryHeroCard,
           {
             backgroundColor: isDark ? tokens.colors.dark.bgSurface : tokens.colors.light.surface,
-            borderColor: "rgba(217, 119, 6, 0.35)",
+            borderColor: "rgba(194, 154, 78, 0.35)",
           },
         ]}
       >
@@ -300,7 +300,7 @@ export default function DashboardScreen(): React.JSX.Element {
             styles.kpiCard,
             {
               backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(245, 158, 11, 0.2)" : "rgba(217, 119, 6, 0.16)",
+              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
             },
           ]}
         >
@@ -319,7 +319,7 @@ export default function DashboardScreen(): React.JSX.Element {
             styles.kpiCard,
             {
               backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(245, 158, 11, 0.2)" : "rgba(217, 119, 6, 0.16)",
+              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
             },
           ]}
         >
@@ -338,7 +338,7 @@ export default function DashboardScreen(): React.JSX.Element {
           styles.chartCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.2)" : "rgba(217, 119, 6, 0.16)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
           },
         ]}
       >
@@ -358,7 +358,7 @@ export default function DashboardScreen(): React.JSX.Element {
                     styles.barFill,
                     {
                       height: barHeight,
-                      backgroundColor: isHighest ? colors.gold : isDark ? "rgba(245, 158, 11, 0.25)" : colors.borderStrong,
+                      backgroundColor: isHighest ? colors.gold : isDark ? "rgba(212, 175, 106, 0.25)" : colors.borderStrong,
                     },
                   ]}
                 />
@@ -378,7 +378,7 @@ export default function DashboardScreen(): React.JSX.Element {
             styles.insightsCard,
             {
               backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(245, 158, 11, 0.2)" : "rgba(217, 119, 6, 0.16)",
+              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
             },
           ]}
         >
@@ -433,7 +433,7 @@ export default function DashboardScreen(): React.JSX.Element {
             styles.marginCard,
             {
               backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(245, 158, 11, 0.2)" : "rgba(217, 119, 6, 0.16)",
+              borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.16)",
             },
           ]}
         >

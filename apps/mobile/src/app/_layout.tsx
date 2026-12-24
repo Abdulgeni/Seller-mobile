@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { LaunchRevealGate } from "@repo/ui";
+import { View } from "react-native";
+import { fontFamilies, LaunchRevealGate, tokens } from "@repo/ui";
 import { hydrateAuthSession, useAuthStore } from "../features/auth/authCoordinator";
 import { CommandPaletteModal } from "../features/command/CommandPaletteModal";
 import { ForegroundNotificationBanner } from "../features/notifications/ForegroundNotificationBanner";
@@ -12,6 +13,7 @@ import { NotificationHarnessModal } from "../features/notifications/Notification
 import { OnboardingModal } from "../features/onboarding/OnboardingModal";
 import { SettingsModal } from "../features/settings/SettingsModal";
 import { SyncBanner } from "../features/sync/SyncBanner";
+import { useBrandFonts } from "../features/theme/fonts";
 import { ThemeProvider, useAppTheme } from "../features/theme/ThemeContext";
 
 const queryClient = new QueryClient({
@@ -36,7 +38,7 @@ function RootNavigator(): React.JSX.Element {
           screenOptions={{
             headerStyle: { backgroundColor: colors.bgSurface },
             headerTintColor: colors.textPrimary,
-            headerTitleStyle: { fontWeight: "700" },
+            headerTitleStyle: { fontFamily: fontFamilies.display, fontSize: 18 },
             contentStyle: { backgroundColor: colors.bgCanvas },
           }}
         >
@@ -56,6 +58,8 @@ function RootNavigator(): React.JSX.Element {
 }
 
 export default function RootLayout(): React.JSX.Element {
+  const fontsReady = useBrandFonts();
+
   useEffect(() => {
     void initializeNotifications().catch(() => {});
     void hydrateAuthSession()
@@ -66,6 +70,11 @@ export default function RootLayout(): React.JSX.Element {
       })
       .catch(() => {});
   }, []);
+
+  if (!fontsReady) {
+    // Brand-coloured hold for the few frames the bundled fonts take to register.
+    return <View style={{ flex: 1, backgroundColor: tokens.colors.dark.bgCanvas }} />;
+  }
 
   return (
     <SafeAreaProvider>

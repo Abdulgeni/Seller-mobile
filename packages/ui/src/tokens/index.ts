@@ -1,135 +1,139 @@
+// Halal Market design tokens: "Tibeb" direction, Emerald & Gold.
+// Night = deep emerald canvas, warm ivory text, antique gold for money and the one primary action.
+// Day ("Ivory") = warm ivory canvas, deep emerald ink, darker gold that keeps 4.5:1 contrast for text.
+
 export const colorTokens = {
   light: {
     // Backgrounds & Canvas
-    bgCanvas: "#F8F9FC",
-    bgSurface: "#FFFFFF",
-    bgRaised: "#F1F3F8",
-    bgOverlay: "rgba(11, 14, 20, 0.45)",
+    bgCanvas: "#F6F1E7",
+    bgSurface: "#FFFDF8",
+    bgRaised: "#EFE8DA",
+    bgOverlay: "rgba(6, 26, 20, 0.45)",
 
     // Hairlines & Borders
-    borderSubtle: "#E5E8F0",
-    borderStrong: "#CBD2E1",
-    borderFocus: "#059669",
+    borderSubtle: "#E6DDCB",
+    borderStrong: "#CFC3AA",
+    borderFocus: "#0F6B4E",
 
     // Typography
-    textPrimary: "#0B0E14",
-    textSecondary: "#4B5565",
-    textTertiary: "#8894A8",
-    textInverse: "#FFFFFF",
+    textPrimary: "#16231D",
+    textSecondary: "#5E5B50",
+    textTertiary: "#6F6A5B",
+    textInverse: "#FFFDF8",
 
-    // Brand Accent (<= 5% screen budget)
-    accent: "#059669",
-    accentHover: "#047857",
-    accentSubtle: "#ECFDF5",
+    // Brand Accent: emerald, for live / in-stock / positive states
+    accent: "#0F6B4E",
+    accentHover: "#0B5A41",
+    accentSubtle: "#E3EFE8",
 
-    // Sovereign Highlight
-    gold: "#D97706",
-    goldSubtle: "#FEF3C7",
+    // Antique Gold: money, highlights and the primary action
+    gold: "#8A6424",
+    goldSubtle: "#F3E9D2",
 
     // Status Signals
-    positive: "#059669",
-    positiveSubtle: "#ECFDF5",
-    warning: "#D97706",
-    warningSubtle: "#FFFBEB",
-    critical: "#DC2626",
-    criticalSubtle: "#FEF2F2",
+    positive: "#0F6B4E",
+    positiveSubtle: "#E3EFE8",
+    warning: "#8C5A14",
+    warningSubtle: "#FBF1DE",
+    critical: "#B3261E",
+    criticalSubtle: "#FBEAE7",
 
     // Backward-Compatible Aliases for Phase 1 components
-    background: "#F8F9FC",
-    surface: "#FFFFFF",
-    surfaceSubtle: "#F1F3F8",
-    contentPrimary: "#0B0E14",
-    contentSecondary: "#4B5565",
-    contentMuted: "#8894A8",
-    border: "#E5E8F0",
-    borderFocusAlias: "#059669",
-    primary: "#059669",
-    primaryForeground: "#FFFFFF",
-    success: "#059669",
-    successForeground: "#FFFFFF",
-    danger: "#DC2626",
-    dangerForeground: "#FFFFFF",
-    warningForeground: "#FFFFFF",
+    background: "#F6F1E7",
+    surface: "#FFFDF8",
+    surfaceSubtle: "#EFE8DA",
+    contentPrimary: "#16231D",
+    contentSecondary: "#5E5B50",
+    contentMuted: "#6F6A5B",
+    border: "#E6DDCB",
+    borderFocusAlias: "#0F6B4E",
+    primary: "#0F6B4E",
+    primaryForeground: "#FFFDF8",
+    success: "#0F6B4E",
+    successForeground: "#FFFDF8",
+    danger: "#B3261E",
+    dangerForeground: "#FFFDF8",
+    warningForeground: "#FFFDF8",
 
-    // Monochromatic & Jewel Badges
-    badgeNewBg: "#ECFDF5",
-    badgeNewText: "#059669",
-    badgeAcceptedBg: "#FEF3C7",
-    badgeAcceptedText: "#92400E",
-    badgePackedBg: "#F1F5F9",
-    badgePackedText: "#334155",
-    badgeShippedBg: "#F1F5F9",
-    badgeShippedText: "#1E293B",
-    badgeDeliveredBg: "#ECFDF5",
-    badgeDeliveredText: "#047857",
-    badgeCancelledBg: "#FEF2F2",
-    badgeCancelledText: "#B91C1C",
+    // Order status badges
+    badgeNewBg: "#F3E9D2",
+    badgeNewText: "#7F5B1E",
+    badgeAcceptedBg: "#E3EFE8",
+    badgeAcceptedText: "#0B5A41",
+    badgePackedBg: "#EFE8DA",
+    badgePackedText: "#4A473E",
+    badgeShippedBg: "#E4ECF5",
+    badgeShippedText: "#24476E",
+    badgeDeliveredBg: "#E3EFE8",
+    badgeDeliveredText: "#0B5A41",
+    badgeCancelledBg: "#FBEAE7",
+    badgeCancelledText: "#9A2A22",
   },
   dark: {
     // Backgrounds & Canvas
-    bgCanvas: "#0A0D14",
-    bgSurface: "#121622",
-    bgRaised: "#1A2030",
-    bgOverlay: "rgba(0, 0, 0, 0.75)",
+    bgCanvas: "#061A14",
+    bgSurface: "#0B2A21",
+    bgRaised: "#113528",
+    bgOverlay: "rgba(2, 12, 9, 0.78)",
 
     // Hairlines & Borders
-    borderSubtle: "rgba(255, 255, 255, 0.08)",
-    borderStrong: "rgba(255, 255, 255, 0.16)",
-    borderFocus: "#10B981",
+    borderSubtle: "rgba(243, 235, 221, 0.08)",
+    borderStrong: "rgba(243, 235, 221, 0.16)",
+    borderFocus: "#D4AF6A",
 
     // Typography
-    textPrimary: "#F2F5FA",
-    textSecondary: "#9BA5B7",
-    textTertiary: "#5B667A",
-    textInverse: "#0A0D14",
+    textPrimary: "#F3EBDD",
+    textSecondary: "#B9B19F",
+    textTertiary: "#938E7C",
+    textInverse: "#061A14",
 
-    // Brand Accent
-    accent: "#10B981",
-    accentHover: "#059669",
-    accentSubtle: "rgba(16, 185, 129, 0.12)",
+    // Brand Accent: emerald, for live / in-stock / positive states
+    accent: "#3FBF8F",
+    accentHover: "#2FA57A",
+    accentSubtle: "rgba(63, 191, 143, 0.12)",
 
-    // Sovereign Highlight
-    gold: "#F59E0B",
-    goldSubtle: "rgba(245, 158, 11, 0.14)",
+    // Antique Gold: money, highlights and the primary action
+    gold: "#D4AF6A",
+    goldSubtle: "rgba(212, 175, 106, 0.14)",
 
     // Status Signals
-    positive: "#10B981",
-    positiveSubtle: "rgba(16, 185, 129, 0.12)",
-    warning: "#F59E0B",
-    warningSubtle: "rgba(245, 158, 11, 0.14)",
-    critical: "#EF4444",
-    criticalSubtle: "rgba(239, 68, 68, 0.14)",
+    positive: "#3FBF8F",
+    positiveSubtle: "rgba(63, 191, 143, 0.12)",
+    warning: "#E0A84F",
+    warningSubtle: "rgba(224, 168, 79, 0.14)",
+    critical: "#F08A80",
+    criticalSubtle: "rgba(240, 138, 128, 0.14)",
 
     // Backward-Compatible Aliases for Phase 1 components
-    background: "#0A0D14",
-    surface: "#121622",
-    surfaceSubtle: "#1A2030",
-    contentPrimary: "#F2F5FA",
-    contentSecondary: "#9BA5B7",
-    contentMuted: "#5B667A",
-    border: "rgba(255, 255, 255, 0.08)",
-    borderFocusAlias: "#10B981",
-    primary: "#10B981",
-    primaryForeground: "#0A0D14",
-    success: "#10B981",
-    successForeground: "#0A0D14",
-    danger: "#EF4444",
-    dangerForeground: "#FFFFFF",
-    warningForeground: "#0A0D14",
+    background: "#061A14",
+    surface: "#0B2A21",
+    surfaceSubtle: "#113528",
+    contentPrimary: "#F3EBDD",
+    contentSecondary: "#B9B19F",
+    contentMuted: "#938E7C",
+    border: "rgba(243, 235, 221, 0.08)",
+    borderFocusAlias: "#D4AF6A",
+    primary: "#3FBF8F",
+    primaryForeground: "#061A14",
+    success: "#3FBF8F",
+    successForeground: "#061A14",
+    danger: "#F08A80",
+    dangerForeground: "#061A14",
+    warningForeground: "#061A14",
 
-    // Monochromatic & Jewel Badges
-    badgeNewBg: "rgba(16, 185, 129, 0.14)",
-    badgeNewText: "#6EE7B7",
-    badgeAcceptedBg: "rgba(245, 158, 11, 0.14)",
-    badgeAcceptedText: "#FCD34D",
-    badgePackedBg: "#1E293B",
-    badgePackedText: "#CBD5E1",
-    badgeShippedBg: "#1E293B",
-    badgeShippedText: "#E2E8F0",
-    badgeDeliveredBg: "rgba(16, 185, 129, 0.14)",
-    badgeDeliveredText: "#6EE7B7",
-    badgeCancelledBg: "rgba(239, 68, 68, 0.14)",
-    badgeCancelledText: "#FCA5A5",
+    // Order status badges
+    badgeNewBg: "rgba(212, 175, 106, 0.18)",
+    badgeNewText: "#E9CC92",
+    badgeAcceptedBg: "rgba(63, 191, 143, 0.14)",
+    badgeAcceptedText: "#7FE0B8",
+    badgePackedBg: "rgba(243, 235, 221, 0.09)",
+    badgePackedText: "#DCD3C1",
+    badgeShippedBg: "rgba(120, 170, 220, 0.14)",
+    badgeShippedText: "#AFCDEB",
+    badgeDeliveredBg: "rgba(63, 191, 143, 0.14)",
+    badgeDeliveredText: "#7FE0B8",
+    badgeCancelledBg: "rgba(240, 138, 128, 0.14)",
+    badgeCancelledText: "#F2A59D",
   },
 } as const;
 
@@ -155,20 +159,34 @@ export const radiiTokens = {
   full: 9999, // Status pills, round icon buttons
 } as const;
 
+// Font family names as registered by useBrandFonts() in apps/mobile/src/features/theme/fonts.ts.
+// Each weight is its own family, so styles pick a family instead of setting fontWeight
+// (Android does not synthesise weights for custom fonts reliably).
+export const fontFamilies = {
+  displayRegular: "Fraunces_400Regular",
+  display: "Fraunces_500Medium",
+  displayStrong: "Fraunces_600SemiBold",
+  body: "Manrope_400Regular",
+  bodyMedium: "Manrope_500Medium",
+  bodySemiBold: "Manrope_600SemiBold",
+  bodyBold: "Manrope_700Bold",
+} as const;
+
+// Fraunces (serif) for display text and money; Manrope for interface text.
 export const typeScale = {
-  displayHero: { fontSize: 34, lineHeight: 40, letterSpacing: -1.0, fontWeight: "700" as const },
-  displayLg:   { fontSize: 28, lineHeight: 34, letterSpacing: -0.8, fontWeight: "700" as const },
-  displayMd:   { fontSize: 22, lineHeight: 28, letterSpacing: -0.5, fontWeight: "600" as const },
-  headline:    { fontSize: 18, lineHeight: 24, letterSpacing: -0.3, fontWeight: "600" as const },
-  title:       { fontSize: 16, lineHeight: 22, letterSpacing: -0.2, fontWeight: "600" as const },
-  bodyLg:      { fontSize: 15, lineHeight: 21, letterSpacing: -0.1, fontWeight: "400" as const },
-  bodyMd:      { fontSize: 14, lineHeight: 20, letterSpacing: 0.0,  fontWeight: "400" as const },
-  bodySm:      { fontSize: 13, lineHeight: 18, letterSpacing: 0.0,  fontWeight: "400" as const },
-  caption:     { fontSize: 12, lineHeight: 16, letterSpacing: 0.1,  fontWeight: "500" as const },
-  micro:       { fontSize: 10, lineHeight: 14, letterSpacing: 0.3,  fontWeight: "600" as const, textTransform: "uppercase" as const },
-  numericLg:   { fontSize: 24, lineHeight: 30, letterSpacing: -0.5, fontWeight: "700" as const, fontVariant: ["tabular-nums" as const] },
-  numericMd:   { fontSize: 16, lineHeight: 22, letterSpacing: -0.2, fontWeight: "600" as const, fontVariant: ["tabular-nums" as const] },
-  numericSm:   { fontSize: 13, lineHeight: 18, letterSpacing: 0.0,  fontWeight: "600" as const, fontVariant: ["tabular-nums" as const] },
+  displayHero: { fontFamily: fontFamilies.display, fontSize: 34, lineHeight: 40, letterSpacing: -1.0 },
+  displayLg:   { fontFamily: fontFamilies.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  displayMd:   { fontFamily: fontFamilies.display, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  headline:    { fontFamily: fontFamilies.display, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  title:       { fontFamily: fontFamilies.bodySemiBold, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
+  bodyLg:      { fontFamily: fontFamilies.body, fontSize: 15, lineHeight: 22, letterSpacing: 0.0 },
+  bodyMd:      { fontFamily: fontFamilies.body, fontSize: 14, lineHeight: 20, letterSpacing: 0.0 },
+  bodySm:      { fontFamily: fontFamilies.body, fontSize: 13, lineHeight: 18, letterSpacing: 0.0 },
+  caption:     { fontFamily: fontFamilies.bodyMedium, fontSize: 12, lineHeight: 16, letterSpacing: 0.1 },
+  micro:       { fontFamily: fontFamilies.bodyBold, fontSize: 10, lineHeight: 14, letterSpacing: 1.2, textTransform: "uppercase" as const },
+  numericLg:   { fontFamily: fontFamilies.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, fontVariant: ["tabular-nums" as const] },
+  numericMd:   { fontFamily: fontFamilies.display, fontSize: 16, lineHeight: 22, letterSpacing: -0.2, fontVariant: ["tabular-nums" as const] },
+  numericSm:   { fontFamily: fontFamilies.bodySemiBold, fontSize: 13, lineHeight: 18, letterSpacing: 0.0, fontVariant: ["tabular-nums" as const] },
 } as const;
 
 export const motionTokens = {
@@ -188,24 +206,24 @@ export const motionTokens = {
 export const elevationTokens = {
   light: {
     card: {
-      shadowColor: "#0B0E14",
+      shadowColor: "#2A1F0A",
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 8,
+      shadowOpacity: 0.05,
+      shadowRadius: 10,
       elevation: 2,
     },
     raised: {
-      shadowColor: "#0B0E14",
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.06,
-      shadowRadius: 20,
+      shadowColor: "#2A1F0A",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
       elevation: 4,
     },
     modal: {
-      shadowColor: "#0B0E14",
-      shadowOffset: { width: 0, height: 16 },
-      shadowOpacity: 0.10,
-      shadowRadius: 32,
+      shadowColor: "#2A1F0A",
+      shadowOffset: { width: 0, height: 18 },
+      shadowOpacity: 0.14,
+      shadowRadius: 36,
       elevation: 8,
     },
   },
@@ -217,7 +235,7 @@ export const elevationTokens = {
       shadowRadius: 0,
       elevation: 0,
       borderWidth: 0.5,
-      borderColor: "rgba(255, 255, 255, 0.08)",
+      borderColor: "rgba(243, 235, 221, 0.10)",
     },
     raised: {
       shadowColor: "transparent",
@@ -225,8 +243,8 @@ export const elevationTokens = {
       shadowOpacity: 0,
       shadowRadius: 0,
       elevation: 0,
-      borderWidth: 0.5,
-      borderColor: "rgba(255, 255, 255, 0.12)",
+      borderWidth: 1,
+      borderColor: "rgba(212, 175, 106, 0.28)",
     },
     modal: {
       shadowColor: "transparent",
@@ -234,8 +252,8 @@ export const elevationTokens = {
       shadowOpacity: 0,
       shadowRadius: 0,
       elevation: 0,
-      borderWidth: 0.5,
-      borderColor: "rgba(255, 255, 255, 0.16)",
+      borderWidth: 1,
+      borderColor: "rgba(212, 175, 106, 0.36)",
     },
   },
 } as const;
@@ -245,6 +263,7 @@ export const tokens = {
   spacing: spacingTokens,
   radii: radiiTokens,
   typography: typeScale,
+  fonts: fontFamilies,
   motion: motionTokens,
   elevation: elevationTokens,
   touchTarget: {
@@ -258,4 +277,5 @@ export type ColorTokens = typeof colorTokens;
 export type SpacingTokens = typeof spacingTokens;
 export type RadiiTokens = typeof radiiTokens;
 export type TypeScale = typeof typeScale;
+export type FontFamilies = typeof fontFamilies;
 export type MotionTokens = typeof motionTokens;

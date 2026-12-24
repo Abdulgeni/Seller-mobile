@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
-import { tokens } from "../tokens";
+import { fontFamilies, tokens } from "../tokens";
 import { useReducedMotion } from "./index";
 
 export interface LaunchRevealGateProps {
@@ -56,10 +56,10 @@ export function LaunchRevealGate({ children }: LaunchRevealGateProps): React.JSX
         >
           <View style={styles.emblemContainer}>
             <View style={styles.emblemBadge}>
-              <Text style={styles.emblemText}>✦</Text>
+              <Text style={styles.emblemText}>۞</Text>
             </View>
-            <Text style={styles.brandTitle}>ATELIER</Text>
-            <Text style={styles.brandSubtitle}>MERCHANT SIGNATURE</Text>
+            <Text style={styles.brandTitle}>Halal Market</Text>
+            <Text style={styles.brandSubtitle}>ADDIS ABABA · CERTIFIED PURE</Text>
           </View>
         </Animated.View>
       )}
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: tokens.colors.light.bgCanvas,
+    backgroundColor: tokens.colors.dark.bgCanvas,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 9999,
@@ -83,31 +83,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   emblemBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: tokens.radii.lg,
-    backgroundColor: tokens.colors.light.bgRaised,
+    width: 72,
+    height: 72,
+    borderRadius: tokens.radii.full,
+    backgroundColor: tokens.colors.dark.bgSurface,
     borderWidth: 1,
-    borderColor: tokens.colors.light.gold,
+    borderColor: tokens.colors.dark.gold,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: tokens.spacing.md,
+    marginBottom: tokens.spacing.lg,
   },
   emblemText: {
-    fontSize: 28,
-    color: tokens.colors.light.accent,
+    fontSize: 32,
+    color: tokens.colors.dark.gold,
   },
   brandTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    letterSpacing: 4,
-    color: tokens.colors.light.contentPrimary,
-    marginBottom: tokens.spacing.xs,
+    fontFamily: fontFamilies.display,
+    fontSize: 30,
+    letterSpacing: 0.2,
+    color: tokens.colors.dark.textPrimary,
+    marginBottom: tokens.spacing.sm,
   },
   brandSubtitle: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 2,
-    color: tokens.colors.light.contentSecondary,
+    letterSpacing: 2.4,
+    color: tokens.colors.dark.textSecondary,
   },
 });

@@ -92,7 +92,7 @@ export default function OpsScreen(): React.JSX.Element {
       {/* Header */}
       <View style={styles.headerBlock}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View style={[styles.headerMonogram, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7" }]}>
+          <View style={[styles.headerMonogram, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
             <Ionicons name="shield-checkmark" size={18} color={colors.gold} />
           </View>
           <View>
@@ -110,7 +110,7 @@ export default function OpsScreen(): React.JSX.Element {
           styles.luxuryCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
           },
         ]}
       >
@@ -119,7 +119,7 @@ export default function OpsScreen(): React.JSX.Element {
             <Ionicons name="sparkles" size={17} color={colors.gold} />
             <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Atmosphere & Theme Engine</Text>
           </View>
-          <View style={[styles.themePill, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7" }]}>
+          <View style={[styles.themePill, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
             <Text style={[styles.themePillText, { color: colors.gold }]}>
               {appearanceMode === "dark" ? "Obsidian Gold" : appearanceMode === "light" ? "Imperial Day" : "System Harmony"}
             </Text>
@@ -152,14 +152,14 @@ export default function OpsScreen(): React.JSX.Element {
                 <Ionicons
                   name={opt.icon}
                   size={15}
-                  color={isSelected ? (isDark ? "#0A0D14" : "#FFFFFF") : colors.textSecondary}
+                  color={isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary}
                   style={{ marginRight: 6 }}
                 />
                 <Text
                   style={[
                     styles.themeOptionText,
                     {
-                      color: isSelected ? (isDark ? "#0A0D14" : "#FFFFFF") : colors.textSecondary,
+                      color: isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary,
                       fontWeight: isSelected ? "700" : "500",
                     },
                   ]}
@@ -178,7 +178,7 @@ export default function OpsScreen(): React.JSX.Element {
           styles.luxuryCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
           },
         ]}
       >
@@ -187,7 +187,7 @@ export default function OpsScreen(): React.JSX.Element {
             <Ionicons name="card-outline" size={17} color={colors.gold} />
             <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>National Payment Gateways</Text>
           </View>
-          <View style={[styles.liveDotWrap, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5" }]}>
+          <View style={[styles.liveDotWrap, { backgroundColor: isDark ? "rgba(63, 191, 143, 0.15)" : "#E3EFE8" }]}>
             <View style={[styles.liveDot, { backgroundColor: colors.accent }]} />
             <Text style={[styles.liveDotText, { color: colors.accent }]}>ONLINE</Text>
           </View>
@@ -208,7 +208,7 @@ export default function OpsScreen(): React.JSX.Element {
                 <Text style={[styles.gatewaySub, { color: colors.textTertiary }]}>Ethio Telecom Switch</Text>
               </View>
             </View>
-            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
+            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
               <Text style={[styles.uptimeText, { color: colors.accent }]}>99.98% SLA</Text>
             </View>
           </View>
@@ -224,7 +224,7 @@ export default function OpsScreen(): React.JSX.Element {
                 <Text style={[styles.gatewaySub, { color: colors.textTertiary }]}>Commercial Bank of Ethiopia</Text>
               </View>
             </View>
-            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
+            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
               <Text style={[styles.uptimeText, { color: colors.accent }]}>99.95% SLA</Text>
             </View>
           </View>
@@ -232,15 +232,15 @@ export default function OpsScreen(): React.JSX.Element {
           {/* M-Pesa Safaricom */}
           <View style={[styles.gatewayRow, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={[styles.gatewayIconBox, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
-                <Ionicons name="flash-outline" size={16} color="#059669" />
+              <View style={[styles.gatewayIconBox, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
+                <Ionicons name="flash-outline" size={16} color="#0F6B4E" />
               </View>
               <View>
                 <Text style={[styles.gatewayName, { color: colors.textPrimary }]}>M-Pesa Safaricom</Text>
                 <Text style={[styles.gatewaySub, { color: colors.textTertiary }]}>Safaricom Ethiopia</Text>
               </View>
             </View>
-            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
+            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
               <Text style={[styles.uptimeText, { color: colors.accent }]}>99.99% SLA</Text>
             </View>
           </View>
@@ -267,7 +267,7 @@ export default function OpsScreen(): React.JSX.Element {
           styles.luxuryCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
           },
         ]}
       >
@@ -276,7 +276,7 @@ export default function OpsScreen(): React.JSX.Element {
             <Ionicons name="finger-print-outline" size={18} color={colors.gold} />
             <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Biometric Security Vault</Text>
           </View>
-          <View style={[styles.statusMiniBadge, { backgroundColor: biometricSupported ? (isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5") : (isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2") }]}>
+          <View style={[styles.statusMiniBadge, { backgroundColor: biometricSupported ? (isDark ? "rgba(63, 191, 143, 0.15)" : "#E3EFE8") : (isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2") }]}>
             <Text style={[styles.statusMiniText, { color: biometricSupported ? colors.accent : colors.critical }]}>
               {biometricSupported ? "Hardware Active" : "Unsupported"}
             </Text>
@@ -290,8 +290,8 @@ export default function OpsScreen(): React.JSX.Element {
           onPress={handleTestBiometrics}
           style={[styles.luxuryPrimaryBtn, { backgroundColor: colors.gold }]}
         >
-          <Ionicons name="lock-open-outline" size={16} color={isDark ? "#0A0D14" : "#FFFFFF"} />
-          <Text style={[styles.luxuryPrimaryBtnText, { color: isDark ? "#0A0D14" : "#FFFFFF" }]}>
+          <Ionicons name="lock-open-outline" size={16} color={isDark ? "#061A14" : "#FFFFFF"} />
+          <Text style={[styles.luxuryPrimaryBtnText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
             Verify Sovereign Biometrics
           </Text>
         </Pressable>
@@ -303,7 +303,7 @@ export default function OpsScreen(): React.JSX.Element {
           styles.luxuryCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
           },
         ]}
       >
@@ -312,7 +312,7 @@ export default function OpsScreen(): React.JSX.Element {
             <Ionicons name="sync-outline" size={17} color={colors.gold} />
             <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Offline Mutation Ledger</Text>
           </View>
-          <View style={[styles.pendingPill, { backgroundColor: pendingCount > 0 ? (isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7") : (isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5") }]}>
+          <View style={[styles.pendingPill, { backgroundColor: pendingCount > 0 ? (isDark ? "rgba(212, 175, 106, 0.2)" : "#F3E9D2") : (isDark ? "rgba(63, 191, 143, 0.15)" : "#E3EFE8") }]}>
             <Text style={[styles.pendingPillText, { color: pendingCount > 0 ? colors.gold : colors.accent }]}>
               {pendingCount} Pending
             </Text>
@@ -328,8 +328,8 @@ export default function OpsScreen(): React.JSX.Element {
             disabled={isSyncing}
             style={[styles.actionBtnHalf, { backgroundColor: colors.gold }]}
           >
-            <Ionicons name="cloud-upload-outline" size={15} color={isDark ? "#0A0D14" : "#FFFFFF"} />
-            <Text style={[styles.actionBtnHalfText, { color: isDark ? "#0A0D14" : "#FFFFFF" }]}>
+            <Ionicons name="cloud-upload-outline" size={15} color={isDark ? "#061A14" : "#FFFFFF"} />
+            <Text style={[styles.actionBtnHalfText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
               {isSyncing ? "Syncing..." : "Sync Now"}
             </Text>
           </Pressable>
@@ -356,7 +356,7 @@ export default function OpsScreen(): React.JSX.Element {
           styles.luxuryCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
           },
         ]}
       >
@@ -387,7 +387,7 @@ export default function OpsScreen(): React.JSX.Element {
           styles.luxuryCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
           },
         ]}
       >
@@ -413,7 +413,7 @@ export default function OpsScreen(): React.JSX.Element {
               false: colors.borderSubtle,
               true: colors.critical,
             }}
-            thumbColor={isDark ? "#F2F5FA" : "#FFFFFF"}
+            thumbColor={isDark ? "#F3EBDD" : "#FFFFFF"}
           />
         </View>
       </View>

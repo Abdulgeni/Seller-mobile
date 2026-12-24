@@ -325,7 +325,7 @@ export default function ProductsScreen(): React.JSX.Element {
           style={[
             styles.actionButton,
             {
-              backgroundColor: isSelectMode ? (isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7") : colors.bgSurface,
+              backgroundColor: isSelectMode ? (isDark ? "rgba(212, 175, 106, 0.2)" : "#F3E9D2") : colors.bgSurface,
               borderColor: isSelectMode ? colors.gold : colors.borderSubtle,
             },
           ]}
@@ -344,8 +344,8 @@ export default function ProductsScreen(): React.JSX.Element {
           }}
           style={[styles.createButton, { backgroundColor: colors.gold }]}
         >
-          <Ionicons name="add" size={18} color={isDark ? "#0A0D14" : "#FFFFFF"} />
-          <Text style={[styles.createButtonText, { color: isDark ? "#0A0D14" : "#FFFFFF" }]}>New</Text>
+          <Ionicons name="add" size={18} color={isDark ? "#061A14" : "#FFFFFF"} />
+          <Text style={[styles.createButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>New</Text>
         </Pressable>
       </View>
 
@@ -407,14 +407,14 @@ export default function ProductsScreen(): React.JSX.Element {
                 <Ionicons
                   name={chip.icon}
                   size={13}
-                  color={isSelected ? (isDark ? "#0A0D14" : "#FFFFFF") : colors.textSecondary}
+                  color={isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary}
                   style={{ marginRight: 5 }}
                 />
                 <Text
                   style={[
                     styles.categoryChipText,
                     {
-                      color: isSelected ? (isDark ? "#0A0D14" : "#FFFFFF") : colors.textSecondary,
+                      color: isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary,
                       fontWeight: isSelected ? "700" : "500",
                     },
                   ]}
@@ -433,7 +433,7 @@ export default function ProductsScreen(): React.JSX.Element {
           style={[
             styles.staleBanner,
             {
-              backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FFFBEB",
+              backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#FBF4E4",
               borderColor: colors.gold,
             },
           ]}
@@ -465,14 +465,14 @@ export default function ProductsScreen(): React.JSX.Element {
             onPress={() => refetch()}
             style={[styles.retryButton, { backgroundColor: colors.gold }]}
           >
-            <Text style={[styles.retryButtonText, { color: isDark ? "#0A0D14" : "#FFFFFF" }]}>
+            <Text style={[styles.retryButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
               Retry Connection
             </Text>
           </Pressable>
         </View>
       ) : products.length === 0 ? (
         <View style={[styles.emptyContainer, { backgroundColor: colors.bgSurface }]}>
-          <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7" }]}>
+          <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
             <Ionicons name="sparkles" size={36} color={colors.gold} />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Halal Market Catalogue Empty</Text>
@@ -483,7 +483,7 @@ export default function ProductsScreen(): React.JSX.Element {
             onPress={() => router.push("/products/create")}
             style={[styles.retryButton, { backgroundColor: colors.gold }]}
           >
-            <Text style={[styles.retryButtonText, { color: isDark ? "#0A0D14" : "#FFFFFF" }]}>
+            <Text style={[styles.retryButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
               + Add First Product
             </Text>
           </Pressable>
@@ -504,14 +504,14 @@ export default function ProductsScreen(): React.JSX.Element {
           style={[
             styles.batchBar,
             {
-              backgroundColor: isDark ? "rgba(18, 22, 34, 0.95)" : "rgba(255, 255, 255, 0.96)",
+              backgroundColor: isDark ? "rgba(11, 42, 33, 0.95)" : "rgba(255, 255, 255, 0.96)",
               borderColor: colors.gold,
             },
           ]}
         >
           <Pressable
             onPress={() => handleBatchToggleStock(true)}
-            style={[styles.batchActionButton, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.18)" : "#ECFDF5" }]}
+            style={[styles.batchActionButton, { backgroundColor: isDark ? "rgba(63, 191, 143, 0.18)" : "#E3EFE8" }]}
           >
             <Ionicons name="checkmark-circle" size={15} color={colors.accent} />
             <Text style={[styles.batchActionText, { color: colors.accent }]}>In Stock</Text>
@@ -527,7 +527,7 @@ export default function ProductsScreen(): React.JSX.Element {
 
           <Pressable
             onPress={() => setIsBatchPriceModalVisible(true)}
-            style={[styles.batchActionButton, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7" }]}
+            style={[styles.batchActionButton, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.2)" : "#F3E9D2" }]}
           >
             <Ionicons name="pricetag" size={15} color={colors.gold} />
             <Text style={[styles.batchActionText, { color: colors.gold }]}>Set Price</Text>
@@ -542,7 +542,7 @@ export default function ProductsScreen(): React.JSX.Element {
         animationType="fade"
         onRequestClose={() => setEditingProduct(null)}
       >
-        <View style={[styles.modalOverlay, { backgroundColor: isDark ? "rgba(0, 0, 0, 0.75)" : "rgba(11, 14, 20, 0.5)" }]}>
+        <View style={[styles.modalOverlay, { backgroundColor: isDark ? "rgba(0, 0, 0, 0.75)" : "rgba(6, 26, 20, 0.5)" }]}>
           <View
             style={[
               styles.modalCard,
@@ -584,7 +584,7 @@ export default function ProductsScreen(): React.JSX.Element {
                 onPress={handleSavePrice}
                 style={[styles.modalSaveBtn, { backgroundColor: colors.gold }]}
               >
-                <Text style={{ color: isDark ? "#0A0D14" : "#FFFFFF", fontWeight: "700" }}>
+                <Text style={{ color: isDark ? "#061A14" : "#FFFFFF", fontWeight: "700" }}>
                   Save Price
                 </Text>
               </Pressable>
@@ -600,7 +600,7 @@ export default function ProductsScreen(): React.JSX.Element {
         animationType="fade"
         onRequestClose={() => setIsBatchPriceModalVisible(false)}
       >
-        <View style={[styles.modalOverlay, { backgroundColor: isDark ? "rgba(0, 0, 0, 0.75)" : "rgba(11, 14, 20, 0.5)" }]}>
+        <View style={[styles.modalOverlay, { backgroundColor: isDark ? "rgba(0, 0, 0, 0.75)" : "rgba(6, 26, 20, 0.5)" }]}>
           <View
             style={[
               styles.modalCard,
@@ -642,7 +642,7 @@ export default function ProductsScreen(): React.JSX.Element {
                 onPress={handleBatchAdjustPrice}
                 style={[styles.modalSaveBtn, { backgroundColor: colors.gold }]}
               >
-                <Text style={{ color: isDark ? "#0A0D14" : "#FFFFFF", fontWeight: "700" }}>
+                <Text style={{ color: isDark ? "#061A14" : "#FFFFFF", fontWeight: "700" }}>
                   Apply to All
                 </Text>
               </Pressable>

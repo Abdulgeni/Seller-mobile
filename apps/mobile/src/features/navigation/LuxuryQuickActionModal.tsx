@@ -89,7 +89,7 @@ export function LuxuryQuickActionModal({
             styles.sheet,
             {
               backgroundColor: colors.bgSurface,
-              borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+              borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
             },
           ]}
           onPress={(e) => e.stopPropagation()}
@@ -101,7 +101,7 @@ export function LuxuryQuickActionModal({
 
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
-              <View style={[styles.emblemBadge, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7" }]}>
+              <View style={[styles.emblemBadge, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
                 <Ionicons name="sparkles" size={14} color={colors.gold} />
               </View>
               <Text style={[styles.title, { color: colors.textPrimary }]}>Halal Market Quick Actions</Text>
@@ -119,19 +119,19 @@ export function LuxuryQuickActionModal({
                   styles.actionCard,
                   {
                     backgroundColor: colors.bgRaised,
-                    borderColor: isDark ? "rgba(245, 158, 11, 0.2)" : "rgba(217, 119, 6, 0.15)",
+                    borderColor: isDark ? "rgba(212, 175, 106, 0.2)" : "rgba(194, 154, 78, 0.15)",
                   },
                 ]}
                 activeOpacity={0.7}
                 onPress={() => handleAction(item.action)}
               >
-                <View style={[styles.iconBox, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "rgba(217, 119, 6, 0.12)" }]}>
+                <View style={[styles.iconBox, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "rgba(194, 154, 78, 0.12)" }]}>
                   <Ionicons name={item.icon} size={22} color={item.color} />
                 </View>
                 <View style={styles.actionContent}>
                   <View style={styles.actionTopRow}>
                     <Text style={[styles.actionTitle, { color: colors.textPrimary }]}>{item.title}</Text>
-                    <View style={[styles.actionBadge, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7" }]}>
+                    <View style={[styles.actionBadge, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
                       <Text style={[styles.actionBadgeText, { color: item.color }]}>
                         {item.badge}
                       </Text>
@@ -164,7 +164,7 @@ export function LuxuryQuickActionModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(11, 14, 20, 0.6)",
+    backgroundColor: "rgba(6, 26, 20, 0.6)",
     justifyContent: "flex-end",
   },
   sheet: {

@@ -53,11 +53,11 @@ export const ProductRowItem = memo(function ProductRowItem({
             borderColor: isSelected
               ? colors.gold
               : isDark
-              ? "rgba(245, 158, 11, 0.2)"
-              : "rgba(217, 119, 6, 0.16)",
+              ? "rgba(212, 175, 106, 0.2)"
+              : "rgba(194, 154, 78, 0.16)",
           },
           isSelected && {
-            backgroundColor: isDark ? "rgba(245, 158, 11, 0.12)" : "#FEF3C7",
+            backgroundColor: isDark ? "rgba(212, 175, 106, 0.12)" : "#F3E9D2",
           },
         ]}
       >
@@ -76,7 +76,7 @@ export const ProductRowItem = memo(function ProductRowItem({
                 <Ionicons
                   name="checkmark"
                   size={14}
-                  color={isDark ? "#0A0D14" : "#FFFFFF"}
+                  color={isDark ? "#061A14" : "#FFFFFF"}
                 />
               )}
             </View>
@@ -88,7 +88,7 @@ export const ProductRowItem = memo(function ProductRowItem({
               style={[
                 styles.thumbnail,
                 {
-                  borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+                  borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
                 },
               ]}
               resizeMode="cover"
@@ -99,7 +99,7 @@ export const ProductRowItem = memo(function ProductRowItem({
                 styles.thumbnailPlaceholder,
                 {
                   backgroundColor: colors.bgRaised,
-                  borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+                  borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
                 },
               ]}
             >
@@ -123,7 +123,7 @@ export const ProductRowItem = memo(function ProductRowItem({
                   styles.priceContainer,
                   {
                     backgroundColor: colors.bgRaised,
-                    borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "rgba(217, 119, 6, 0.2)",
+                    borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
                   },
                 ]}
                 accessibilityRole="button"
@@ -150,7 +150,7 @@ export const ProductRowItem = memo(function ProductRowItem({
                     false: colors.borderSubtle,
                     true: colors.accent,
                   }}
-                  thumbColor={isDark ? "#F2F5FA" : "#FFFFFF"}
+                  thumbColor={isDark ? "#F3EBDD" : "#FFFFFF"}
                   disabled={isSelectMode}
                 />
               </View>

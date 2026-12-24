@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.dark.bgSurface,
     borderRadius: 32,
     borderWidth: 1,
-    borderColor: "rgba(217, 119, 6, 0.28)",
+    borderColor: "rgba(194, 154, 78, 0.28)",
     paddingHorizontal: 8,
     ...(Platform?.select
       ? Platform.select({
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     minWidth: 64,
   },
   tabButtonActive: {
-    backgroundColor: "rgba(217, 119, 6, 0.12)",
+    backgroundColor: "rgba(194, 154, 78, 0.12)",
   },
   tabButtonInactive: {
     backgroundColor: "transparent",

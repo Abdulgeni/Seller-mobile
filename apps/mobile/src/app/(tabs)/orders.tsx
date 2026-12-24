@@ -69,16 +69,16 @@ export default function OrdersScreen(): React.JSX.Element {
     switch (status) {
       case "NEW":
         return {
-          bg: isDark ? "rgba(16, 185, 129, 0.16)" : "#ECFDF5",
-          text: isDark ? "#34D399" : "#059669",
-          border: isDark ? "rgba(16, 185, 129, 0.3)" : "#A7F3D0",
+          bg: isDark ? "rgba(63, 191, 143, 0.16)" : "#E3EFE8",
+          text: isDark ? "#3FBF8F" : "#0F6B4E",
+          border: isDark ? "rgba(63, 191, 143, 0.3)" : "#B7DCC3",
           icon: "sparkles" as const,
         };
       case "ACCEPTED":
         return {
-          bg: isDark ? "rgba(245, 158, 11, 0.16)" : "#FEF3C7",
-          text: isDark ? "#FBBF24" : "#B45309",
-          border: isDark ? "rgba(245, 158, 11, 0.3)" : "#FDE68A",
+          bg: isDark ? "rgba(212, 175, 106, 0.16)" : "#F3E9D2",
+          text: isDark ? "#D4AF6A" : "#8A6424",
+          border: isDark ? "rgba(212, 175, 106, 0.3)" : "#E9CC92",
           icon: "checkmark-circle" as const,
         };
       case "PACKED":
@@ -97,9 +97,9 @@ export default function OrdersScreen(): React.JSX.Element {
         };
       case "DELIVERED":
         return {
-          bg: isDark ? "rgba(16, 185, 129, 0.2)" : "#D1FAE5",
-          text: isDark ? "#10B981" : "#047857",
-          border: isDark ? "rgba(16, 185, 129, 0.4)" : "#6EE7B7",
+          bg: isDark ? "rgba(63, 191, 143, 0.2)" : "#D6EADF",
+          text: isDark ? "#3FBF8F" : "#0B5A41",
+          border: isDark ? "rgba(63, 191, 143, 0.4)" : "#7FE0B8",
           icon: "ribbon" as const,
         };
       case "CANCELLED":
@@ -116,7 +116,7 @@ export default function OrdersScreen(): React.JSX.Element {
     const hash = orderId.charCodeAt(orderId.length - 1) % 3;
     if (hash === 0) return { name: "Telebirr SuperApp", color: "#0284C7", bg: isDark ? "rgba(2, 132, 199, 0.15)" : "#E0F2FE" };
     if (hash === 1) return { name: "CBE Birr", color: "#9333EA", bg: isDark ? "rgba(147, 51, 234, 0.15)" : "#F3E8FF" };
-    return { name: "M-Pesa Safaricom", color: "#059669", bg: isDark ? "rgba(5, 150, 105, 0.15)" : "#ECFDF5" };
+    return { name: "M-Pesa Safaricom", color: "#0F6B4E", bg: isDark ? "rgba(15, 107, 78, 0.15)" : "#E3EFE8" };
   };
 
   const renderOrderItem = ({ item }: { item: Order }) => {
@@ -141,7 +141,7 @@ export default function OrdersScreen(): React.JSX.Element {
           styles.orderCard,
           {
             backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(245, 158, 11, 0.22)" : "rgba(217, 119, 6, 0.18)",
+            borderColor: isDark ? "rgba(212, 175, 106, 0.22)" : "rgba(194, 154, 78, 0.18)",
             opacity: pressed ? 0.88 : 1,
             transform: [{ scale: pressed ? 0.99 : 1.0 }],
           },
@@ -150,7 +150,7 @@ export default function OrdersScreen(): React.JSX.Element {
         {/* Card Header */}
         <View style={styles.orderHeader}>
           <View style={styles.orderIdBlock}>
-            <View style={[styles.orderMonogramBadge, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7" }]}>
+            <View style={[styles.orderMonogramBadge, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
               <Ionicons name="sparkles" size={13} color={colors.gold} />
             </View>
             <View>
@@ -220,7 +220,7 @@ export default function OrdersScreen(): React.JSX.Element {
             </Text>
           </View>
 
-          <View style={[styles.viewDossierButton, { borderColor: isDark ? "rgba(245, 158, 11, 0.35)" : "rgba(217, 119, 6, 0.3)" }]}>
+          <View style={[styles.viewDossierButton, { borderColor: isDark ? "rgba(212, 175, 106, 0.35)" : "rgba(194, 154, 78, 0.3)" }]}>
             <Text style={[styles.viewDossierText, { color: colors.gold }]}>Dossier</Text>
             <Ionicons name="chevron-forward" size={14} color={colors.gold} />
           </View>
@@ -278,8 +278,8 @@ export default function OrdersScreen(): React.JSX.Element {
                 {
                   backgroundColor: isSelected
                     ? isDark
-                      ? "rgba(245, 158, 11, 0.18)"
-                      : "#FEF3C7"
+                      ? "rgba(212, 175, 106, 0.18)"
+                      : "#F3E9D2"
                     : colors.bgSurface,
                   borderColor: isSelected ? colors.gold : colors.borderSubtle,
                 },
@@ -330,14 +330,14 @@ export default function OrdersScreen(): React.JSX.Element {
                 <Ionicons
                   name={chip.icon}
                   size={12}
-                  color={isSelected ? (isDark ? "#0A0D14" : "#FFFFFF") : colors.textSecondary}
+                  color={isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary}
                   style={{ marginRight: 5 }}
                 />
                 <Text
                   style={[
                     styles.chipText,
                     {
-                      color: isSelected ? (isDark ? "#0A0D14" : "#FFFFFF") : colors.textSecondary,
+                      color: isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary,
                       fontWeight: isSelected ? "700" : "500",
                     },
                   ]}
@@ -356,7 +356,7 @@ export default function OrdersScreen(): React.JSX.Element {
           style={[
             styles.staleBanner,
             {
-              backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FFFBEB",
+              backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#FBF4E4",
               borderColor: colors.gold,
             },
           ]}
@@ -388,14 +388,14 @@ export default function OrdersScreen(): React.JSX.Element {
             onPress={() => refetch()}
             style={[styles.retryButton, { backgroundColor: colors.gold }]}
           >
-            <Text style={[styles.retryButtonText, { color: isDark ? "#0A0D14" : "#FFFFFF" }]}>
+            <Text style={[styles.retryButtonText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
               Retry Connection
             </Text>
           </Pressable>
         </View>
       ) : orders.length === 0 ? (
         <View style={[styles.emptyContainer, { backgroundColor: colors.bgSurface }]}>
-          <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7" }]}>
+          <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
             <Ionicons name="receipt-outline" size={36} color={colors.gold} />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Orders Found</Text>
