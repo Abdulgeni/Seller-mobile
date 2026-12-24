@@ -11,22 +11,42 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncQueue } from "@repo/api";
-import { hapticFeedback, tokens } from "@repo/ui";
-import { type AppearanceMode, useSettingsStore } from "../../features/settings/settingsStore";
+import { Button, fontFamilies, hapticFeedback, tokens } from "@repo/ui";
+import type { AppearanceMode } from "../../features/settings/settingsStore";
 import { useAppTheme } from "../../features/theme/ThemeContext";
 
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const THEME_OPTIONS: { label: string; mode: AppearanceMode; icon: IconName }[] = [
+  { label: "Day", mode: "light", icon: "sunny-outline" },
+  { label: "Night", mode: "dark", icon: "moon-outline" },
+  { label: "System", mode: "system", icon: "phone-portrait-outline" },
+];
+
+// The payment methods the storefront takes. No live status or uptime is shown,
+// because the app has no data source for either.
+const PAYMENT_METHODS: { name: string; provider: string; icon: IconName }[] = [
+  { name: "Telebirr", provider: "Ethio Telecom", icon: "phone-portrait-outline" },
+  { name: "CBE Birr", provider: "Commercial Bank of Ethiopia", icon: "business-outline" },
+  { name: "M-Pesa", provider: "Safaricom Ethiopia", icon: "flash-outline" },
+];
+
 export default function OpsScreen(): React.JSX.Element {
-  const { isDark, colors, appearanceMode, setAppearanceMode } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { colors, appearanceMode, setAppearanceMode } = useAppTheme();
   const [pendingCount, setPendingCount] = useState(0);
   const [mockFailureActive, setMockFailureActive] = useState(false);
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
-    LocalAuthentication.hasHardwareAsync().then((hasHw) => {
-      setBiometricSupported(hasHw);
-    });
+    LocalAuthentication.hasHardwareAsync()
+      .then((hasHw) => {
+        setBiometricSupported(hasHw);
+      })
+      .catch(() => setBiometricSupported(false));
 
     return syncQueue.subscribe((count) => {
       setPendingCount(count);
@@ -41,7 +61,7 @@ export default function OpsScreen(): React.JSX.Element {
         // Simulated flush
       });
       hapticFeedback.success();
-      Alert.alert("Ledger Synchronized", `Processed: ${result.processed}, Failed: ${result.failed}`);
+      Alert.alert("Sync finished", `Processed: ${result.processed}, failed: ${result.failed}`);
     } finally {
       setIsSyncing(false);
     }
@@ -50,358 +70,220 @@ export default function OpsScreen(): React.JSX.Element {
   const handleTestBiometrics = async () => {
     hapticFeedback.buttonPress();
     const result = await LocalAuthentication.authenticateAsync({
-      promptMessage: "Authenticate to access Sovereign Financial Vault",
-      fallbackLabel: "Enter Merchant Passcode",
+      promptMessage: "Confirm it's you",
+      fallbackLabel: "Use passcode",
     });
 
     if (result.success) {
       hapticFeedback.success();
-      Alert.alert("Vault Unlocked", "Biometric verification succeeded! Sovereign vault access granted.");
+      Alert.alert("Biometrics work", "Face ID or fingerprint unlocked successfully on this phone.");
     } else {
       hapticFeedback.warning();
-      Alert.alert("Authentication Failed", result.error || "Could not verify identity.");
+      Alert.alert("Not verified", result.error || "Could not verify your identity.");
     }
   };
 
   const handleSimulateIncomingOrder = () => {
     hapticFeedback.buttonPress();
     Alert.alert(
-      "💎 New Client Order Received",
-      "Order #ORD-HAB-2026 for ETB 14,500 via Telebirr.",
+      "Test order alert",
+      "This is a test. Real orders arrive as notifications. Open a sample order to see what a seller sees.",
       [
         { text: "Dismiss", style: "cancel" },
-        {
-          text: "Open Dossier",
-          onPress: () => router.push("/orders/ord_1"),
-        },
+        { text: "Open sample order", onPress: () => router.push("/orders/ord_1") },
       ]
     );
   };
 
-  const THEME_OPTIONS: { label: string; mode: AppearanceMode; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { label: "Day", mode: "light", icon: "sunny-outline" },
-    { label: "Night", mode: "dark", icon: "moon-outline" },
-    { label: "System", mode: "system", icon: "phone-portrait-outline" },
-  ];
+  const cardStyle = [styles.card, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }];
+
+  const sectionLabel = (text: string) => (
+    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]} accessibilityRole="header">
+      {text}
+    </Text>
+  );
+
+  const cardTitle = (icon: IconName, title: string, right?: React.ReactNode) => (
+    <View style={styles.cardHeaderRow}>
+      <View style={styles.cardTitleWrap}>
+        <View style={[styles.cardIcon, { backgroundColor: colors.goldSubtle }]}>
+          <Ionicons name={icon} size={16} color={colors.gold} />
+        </View>
+        <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{title}</Text>
+      </View>
+      {right}
+    </View>
+  );
+
+  const pill = (text: string, tone: "good" | "warn" | "neutral") => {
+    const bg = tone === "good" ? colors.accentSubtle : tone === "warn" ? colors.goldSubtle : colors.bgRaised;
+    const fg = tone === "good" ? colors.accent : tone === "warn" ? colors.gold : colors.textSecondary;
+    return (
+      <View style={[styles.pill, { backgroundColor: bg }]}>
+        <Text style={[styles.pillText, { color: fg }]}>{text}</Text>
+      </View>
+    );
+  };
 
   return (
     <ScrollView
-      contentContainerStyle={[styles.container, { backgroundColor: colors.bgCanvas }]}
+      style={{ backgroundColor: colors.bgCanvas }}
+      contentContainerStyle={[styles.container, { paddingTop: Math.max(insets.top, 16) + 4 }]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Header */}
-      <View style={styles.headerBlock}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View style={[styles.headerMonogram, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
-            <Ionicons name="shield-checkmark" size={18} color={colors.gold} />
-          </View>
-          <View>
-            <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Halal Market Vault & Operations</Text>
-            <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
-              Cryptographic security & national payment rails
-            </Text>
-          </View>
-        </View>
+      {/* Title */}
+      <View style={styles.titleBlock}>
+        <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>Settings, payments and security</Text>
+        <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>Vault & Ops</Text>
       </View>
 
-      {/* 1. Day & Night Atmosphere Engine */}
-      <View
-        style={[
-          styles.luxuryCard,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-          },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <View style={styles.cardTitleWrap}>
-            <Ionicons name="sparkles" size={17} color={colors.gold} />
-            <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Atmosphere & Theme Engine</Text>
-          </View>
-          <View style={[styles.themePill, { backgroundColor: isDark ? "rgba(212, 175, 106, 0.15)" : "#F3E9D2" }]}>
-            <Text style={[styles.themePillText, { color: colors.gold }]}>
-              {appearanceMode === "dark" ? "Obsidian Gold" : appearanceMode === "light" ? "Imperial Day" : "System Harmony"}
-            </Text>
-          </View>
-        </View>
+      {/* Appearance */}
+      {sectionLabel("APPEARANCE")}
+      <View style={cardStyle}>
+        {cardTitle("color-palette-outline", "Theme")}
         <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
-          Toggle between daylight alabaster and nighttime deep obsidian with 24K gold accents.
+          Ivory by day, emerald by night. System follows your phone.
         </Text>
-
-        <View style={styles.themeSelectorRow}>
+        <View style={[styles.segmented, { backgroundColor: colors.bgRaised }]} accessibilityRole="radiogroup">
           {THEME_OPTIONS.map((opt) => {
             const isSelected = appearanceMode === opt.mode;
+            const tint = isSelected ? colors.textInverse : colors.textPrimary;
             return (
               <Pressable
                 key={opt.mode}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isSelected }}
+                accessibilityLabel={`${opt.label} theme`}
                 onPress={() => {
                   hapticFeedback.selection();
                   setAppearanceMode(opt.mode);
                 }}
-                style={[
-                  styles.themeOptionBtn,
-                  {
-                    backgroundColor: isSelected
-                      ? colors.gold
-                      : colors.bgRaised,
-                    borderColor: isSelected ? colors.gold : colors.borderSubtle,
-                  },
-                ]}
+                style={[styles.segment, isSelected ? { backgroundColor: colors.gold } : null]}
               >
-                <Ionicons
-                  name={opt.icon}
-                  size={15}
-                  color={isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary}
-                  style={{ marginRight: 6 }}
-                />
-                <Text
-                  style={[
-                    styles.themeOptionText,
-                    {
-                      color: isSelected ? (isDark ? "#061A14" : "#FFFFFF") : colors.textSecondary,
-                      fontWeight: isSelected ? "700" : "500",
-                    },
-                  ]}
-                >
-                  {opt.label}
-                </Text>
+                <Ionicons name={opt.icon} size={15} color={isSelected ? tint : colors.textSecondary} />
+                <Text style={[styles.segmentText, isSelected ? styles.textBold : null, { color: tint }]}>{opt.label}</Text>
               </Pressable>
             );
           })}
         </View>
       </View>
 
-      {/* 2. National Payment Switch Gateway Status (Ethiopia) */}
-      <View
-        style={[
-          styles.luxuryCard,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-          },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <View style={styles.cardTitleWrap}>
-            <Ionicons name="card-outline" size={17} color={colors.gold} />
-            <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>National Payment Gateways</Text>
-          </View>
-          <View style={[styles.liveDotWrap, { backgroundColor: isDark ? "rgba(63, 191, 143, 0.15)" : "#E3EFE8" }]}>
-            <View style={[styles.liveDot, { backgroundColor: colors.accent }]} />
-            <Text style={[styles.liveDotText, { color: colors.accent }]}>ONLINE</Text>
-          </View>
-        </View>
+      {/* Payments */}
+      {sectionLabel("PAYMENTS")}
+      <View style={cardStyle}>
+        {cardTitle("card-outline", "Payment methods")}
         <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
-          Real-time settlement connectivity for Ethiopian commercial rails.
+          Buyers can pay with these Ethiopian mobile and bank rails.
         </Text>
-
-        <View style={styles.paymentGatewaysList}>
-          {/* Telebirr */}
-          <View style={[styles.gatewayRow, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={[styles.gatewayIconBox, { backgroundColor: "rgba(2, 132, 199, 0.15)" }]}>
-                <Ionicons name="phone-portrait-outline" size={16} color="#0284C7" />
+        <View style={styles.methodList}>
+          {PAYMENT_METHODS.map((m, index) => (
+            <View
+              key={m.name}
+              style={[
+                styles.methodRow,
+                index > 0 ? { borderTopColor: colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth } : null,
+              ]}
+            >
+              <View style={[styles.methodIcon, { backgroundColor: colors.bgRaised }]}>
+                <Ionicons name={m.icon} size={16} color={colors.textPrimary} />
               </View>
-              <View>
-                <Text style={[styles.gatewayName, { color: colors.textPrimary }]}>Telebirr SuperApp</Text>
-                <Text style={[styles.gatewaySub, { color: colors.textTertiary }]}>Ethio Telecom Switch</Text>
-              </View>
-            </View>
-            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
-              <Text style={[styles.uptimeText, { color: colors.accent }]}>99.98% SLA</Text>
-            </View>
-          </View>
-
-          {/* CBE Birr */}
-          <View style={[styles.gatewayRow, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={[styles.gatewayIconBox, { backgroundColor: "rgba(147, 51, 234, 0.15)" }]}>
-                <Ionicons name="business-outline" size={16} color="#9333EA" />
-              </View>
-              <View>
-                <Text style={[styles.gatewayName, { color: colors.textPrimary }]}>CBE Birr Core</Text>
-                <Text style={[styles.gatewaySub, { color: colors.textTertiary }]}>Commercial Bank of Ethiopia</Text>
+              <View style={styles.methodText}>
+                <Text style={[styles.methodName, { color: colors.textPrimary }]}>{m.name}</Text>
+                <Text style={[styles.methodSub, { color: colors.textSecondary }]}>{m.provider}</Text>
               </View>
             </View>
-            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
-              <Text style={[styles.uptimeText, { color: colors.accent }]}>99.95% SLA</Text>
-            </View>
-          </View>
-
-          {/* M-Pesa Safaricom */}
-          <View style={[styles.gatewayRow, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={[styles.gatewayIconBox, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
-                <Ionicons name="flash-outline" size={16} color="#0F6B4E" />
-              </View>
-              <View>
-                <Text style={[styles.gatewayName, { color: colors.textPrimary }]}>M-Pesa Safaricom</Text>
-                <Text style={[styles.gatewaySub, { color: colors.textTertiary }]}>Safaricom Ethiopia</Text>
-              </View>
-            </View>
-            <View style={[styles.uptimeBadge, { backgroundColor: "rgba(63, 191, 143, 0.15)" }]}>
-              <Text style={[styles.uptimeText, { color: colors.accent }]}>99.99% SLA</Text>
-            </View>
-          </View>
+          ))}
         </View>
-
         <Pressable
           onPress={() => {
             hapticFeedback.selection();
             router.push("/payouts");
           }}
-          style={[styles.payoutLinkBtn, { borderColor: colors.gold }]}
+          accessibilityRole="button"
+          accessibilityLabel="Open payouts and settlement accounts"
+          style={[styles.linkRow, { backgroundColor: colors.goldSubtle }]}
         >
-          <Ionicons name="wallet-outline" size={15} color={colors.gold} />
-          <Text style={[styles.payoutLinkText, { color: colors.gold }]}>
-            Inspect Merchant Payout Vault & Accounts
-          </Text>
-          <Ionicons name="chevron-forward" size={15} color={colors.gold} />
+          <Ionicons name="wallet-outline" size={17} color={colors.gold} />
+          <Text style={[styles.linkText, { color: colors.textPrimary }]}>Payouts & accounts</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.gold} />
         </Pressable>
       </View>
 
-      {/* 3. Security & Biometric Gate */}
-      <View
-        style={[
-          styles.luxuryCard,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-          },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <View style={styles.cardTitleWrap}>
-            <Ionicons name="finger-print-outline" size={18} color={colors.gold} />
-            <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Biometric Security Vault</Text>
-          </View>
-          <View style={[styles.statusMiniBadge, { backgroundColor: biometricSupported ? (isDark ? "rgba(63, 191, 143, 0.15)" : "#E3EFE8") : (isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2") }]}>
-            <Text style={[styles.statusMiniText, { color: biometricSupported ? colors.accent : colors.critical }]}>
-              {biometricSupported ? "Hardware Active" : "Unsupported"}
-            </Text>
-          </View>
-        </View>
+      {/* Security */}
+      {sectionLabel("SECURITY")}
+      <View style={cardStyle}>
+        {cardTitle(
+          "finger-print-outline",
+          "Biometric unlock",
+          pill(biometricSupported ? "Available" : "Not available", biometricSupported ? "good" : "neutral"),
+        )}
         <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
-          Hardware-level cryptographic authentication protecting financial settlements and sensitive client dossiers.
+          {biometricSupported
+            ? "Check that Face ID or fingerprint works on this phone."
+            : "This phone has no Face ID or fingerprint sensor set up."}
         </Text>
-
-        <Pressable
-          onPress={handleTestBiometrics}
-          style={[styles.luxuryPrimaryBtn, { backgroundColor: colors.gold }]}
-        >
-          <Ionicons name="lock-open-outline" size={16} color={isDark ? "#061A14" : "#FFFFFF"} />
-          <Text style={[styles.luxuryPrimaryBtnText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
-            Verify Sovereign Biometrics
-          </Text>
-        </Pressable>
+        <Button
+          title="Test Face ID or fingerprint"
+          variant="gold"
+          disabled={!biometricSupported}
+          onPress={() => void handleTestBiometrics()}
+        />
       </View>
 
-      {/* 4. Offline Sync Queue Ops */}
-      <View
-        style={[
-          styles.luxuryCard,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-          },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <View style={styles.cardTitleWrap}>
-            <Ionicons name="sync-outline" size={17} color={colors.gold} />
-            <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Offline Mutation Ledger</Text>
-          </View>
-          <View style={[styles.pendingPill, { backgroundColor: pendingCount > 0 ? (isDark ? "rgba(212, 175, 106, 0.2)" : "#F3E9D2") : (isDark ? "rgba(63, 191, 143, 0.15)" : "#E3EFE8") }]}>
-            <Text style={[styles.pendingPillText, { color: pendingCount > 0 ? colors.gold : colors.accent }]}>
-              {pendingCount} Pending
-            </Text>
-          </View>
-        </View>
-        <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
-          Guaranteed idempotent transaction queue backing changes made while in low-connectivity areas.
-        </Text>
+      {/* Developer tools */}
+      <View style={styles.devHeader}>
+        {sectionLabel("DEVELOPER TOOLS")}
+        <Text style={[styles.devNote, { color: colors.textSecondary }]}>For testing the app. Sellers can ignore these.</Text>
+      </View>
 
+      <View style={cardStyle}>
+        {cardTitle(
+          "sync-outline",
+          "Offline change queue",
+          pill(`${pendingCount} pending`, pendingCount > 0 ? "warn" : "good"),
+        )}
+        <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
+          Changes made without signal wait here and are sent once, in order, when you are back online.
+        </Text>
         <View style={styles.btnRow}>
-          <Pressable
-            onPress={handleSimulateSync}
-            disabled={isSyncing}
-            style={[styles.actionBtnHalf, { backgroundColor: colors.gold }]}
-          >
-            <Ionicons name="cloud-upload-outline" size={15} color={isDark ? "#061A14" : "#FFFFFF"} />
-            <Text style={[styles.actionBtnHalfText, { color: isDark ? "#061A14" : "#FFFFFF" }]}>
-              {isSyncing ? "Syncing..." : "Sync Now"}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              hapticFeedback.selection();
-              syncQueue.clearSettled();
-              Alert.alert("Settled Queue Cleared", "All archived mutations removed.");
-            }}
-            style={[styles.actionBtnHalf, { backgroundColor: colors.bgRaised, borderWidth: 1, borderColor: colors.borderSubtle }]}
-          >
-            <Ionicons name="trash-outline" size={15} color={colors.textSecondary} />
-            <Text style={[styles.actionBtnHalfText, { color: colors.textPrimary }]}>
-              Clear Settled
-            </Text>
-          </Pressable>
+          <View style={styles.btnHalf}>
+            <Button title={isSyncing ? "Syncing" : "Sync now"} variant="gold" loading={isSyncing} onPress={() => void handleSimulateSync()} />
+          </View>
+          <View style={styles.btnHalf}>
+            <Button
+              title="Clear settled"
+              variant="outline"
+              onPress={() => {
+                hapticFeedback.selection();
+                syncQueue.clearSettled();
+                Alert.alert("Settled changes cleared", "Changes that already reached the server were removed from the queue.");
+              }}
+            />
+          </View>
         </View>
       </View>
 
-      {/* 5. Notification Simulator Harness */}
-      <View
-        style={[
-          styles.luxuryCard,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-          },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <View style={styles.cardTitleWrap}>
-            <Ionicons name="notifications-outline" size={17} color={colors.gold} />
-            <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>High-Priority Order Alerts</Text>
-          </View>
-        </View>
+      <View style={cardStyle}>
+        {cardTitle("notifications-outline", "Order alerts")}
         <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
-          Simulate foreground and background client orders with high-priority audible and tactile alerts.
+          Show a sample new-order alert with sound and vibration.
         </Text>
-
-        <Pressable
-          onPress={handleSimulateIncomingOrder}
-          style={[styles.outlineBtn, { borderColor: colors.gold }]}
-        >
-          <Ionicons name="sparkles-outline" size={15} color={colors.gold} />
-          <Text style={[styles.outlineBtnText, { color: colors.gold }]}>
-            Simulate Incoming Haute Order
-          </Text>
-        </Pressable>
+        <Button title="Send a test order alert" variant="outline" onPress={handleSimulateIncomingOrder} />
       </View>
 
-      {/* 6. Network Fault Injection */}
-      <View
-        style={[
-          styles.luxuryCard,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: isDark ? "rgba(212, 175, 106, 0.25)" : "rgba(194, 154, 78, 0.2)",
-          },
-        ]}
-      >
+      <View style={cardStyle}>
         <View style={styles.switchRow}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.switchText}>
             <View style={styles.cardTitleWrap}>
-              <Ionicons name="flash-off-outline" size={17} color={mockFailureActive ? colors.critical : colors.textSecondary} />
-              <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Inject Network Faults</Text>
+              <View style={[styles.cardIcon, { backgroundColor: mockFailureActive ? colors.criticalSubtle : colors.bgRaised }]}>
+                <Ionicons name="flash-off-outline" size={16} color={mockFailureActive ? colors.critical : colors.textSecondary} />
+              </View>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Simulate network faults</Text>
             </View>
-            <Text style={[styles.cardDesc, { color: colors.textSecondary, marginTop: 4 }]}>
-              Simulate 503 gateway timeouts and packet loss to verify resilient offline fallback.
+            <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
+              Makes most requests fail with 503 so you can check offline fallbacks.
             </Text>
           </View>
-
           <Switch
             value={mockFailureActive}
             onValueChange={(val) => {
@@ -409,11 +291,10 @@ export default function OpsScreen(): React.JSX.Element {
               setMockFailureActive(val);
               process.env["MOCK_FAILURE_RATE"] = val ? "0.8" : "0.0";
             }}
-            trackColor={{
-              false: colors.borderSubtle,
-              true: colors.critical,
-            }}
-            thumbColor={isDark ? "#F3EBDD" : "#FFFFFF"}
+            trackColor={{ false: colors.borderStrong, true: colors.critical }}
+            thumbColor={colors.bgSurface}
+            ios_backgroundColor={colors.borderStrong}
+            accessibilityLabel="Simulate network faults"
           />
         </View>
       </View>
@@ -423,215 +304,158 @@ export default function OpsScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   container: {
-    padding: tokens.spacing.md,
+    paddingHorizontal: 20,
     paddingBottom: 130,
-    gap: tokens.spacing.sm + 4,
+    gap: 12,
   },
-  headerBlock: {
-    marginBottom: tokens.spacing.xs,
+  titleBlock: {
+    gap: 2,
+    marginBottom: 4,
   },
-  headerMonogram: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+  eyebrow: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12.5,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    letterSpacing: 0.3,
+  screenTitle: {
+    fontFamily: fontFamilies.display,
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -0.6,
   },
-  headerSubtitle: {
+  sectionLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
+    marginTop: 10,
+  },
+  devHeader: {
+    gap: 2,
+  },
+  devNote: {
+    fontFamily: fontFamilies.body,
     fontSize: 12,
-    marginTop: 1,
   },
-  luxuryCard: {
-    borderRadius: 18,
+  card: {
+    borderRadius: 24,
     borderWidth: 1,
-    padding: tokens.spacing.md,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 5,
+    padding: 18,
+    gap: 12,
   },
   cardHeaderRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
   cardTitleWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
+    gap: 10,
+    flexShrink: 1,
+  },
+  cardIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontFamily: fontFamilies.display,
+    fontSize: 18,
+    letterSpacing: -0.2,
+    flexShrink: 1,
   },
   cardDesc: {
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 6,
-    marginBottom: tokens.spacing.sm,
+    fontFamily: fontFamilies.body,
+    fontSize: 13,
+    lineHeight: 19,
   },
-  themePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: tokens.radii.full,
   },
-  themePillText: {
+  pillText: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 11,
-    fontWeight: "700",
   },
-  themeSelectorRow: {
+  segmented: {
     flexDirection: "row",
-    gap: 8,
-    marginTop: 4,
+    padding: 4,
+    borderRadius: tokens.radii.full,
   },
-  themeOptionBtn: {
+  segment: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 9,
-    borderRadius: tokens.radii.full,
-    borderWidth: 1,
-  },
-  themeOptionText: {
-    fontSize: 12,
-  },
-  liveDotWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: tokens.radii.full,
-    gap: 5,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  liveDotText: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  paymentGatewaysList: {
     gap: 6,
-    marginBottom: tokens.spacing.sm,
+    minHeight: 40,
+    borderRadius: tokens.radii.full,
   },
-  gatewayRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  gatewayIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  gatewayName: {
+  segmentText: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 13,
-    fontWeight: "600",
   },
-  gatewaySub: {
-    fontSize: 10,
+  textBold: {
+    fontFamily: fontFamilies.bodyBold,
   },
-  uptimeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  methodList: {
+    marginTop: -2,
   },
-  uptimeText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  payoutLinkBtn: {
+  methodRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 2,
   },
-  payoutLinkText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  statusMiniBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusMiniText: {
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  luxuryPrimaryBtn: {
-    flexDirection: "row",
+  methodIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 12,
-    borderRadius: tokens.radii.full,
-    gap: 6,
   },
-  luxuryPrimaryBtnText: {
-    fontSize: 13,
-    fontWeight: "700",
+  methodText: {
+    flex: 1,
+    gap: 1,
   },
-  pendingPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: tokens.radii.full,
+  methodName: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
   },
-  pendingPillText: {
-    fontSize: 11,
-    fontWeight: "700",
+  methodSub: {
+    fontFamily: fontFamilies.body,
+    fontSize: 12,
+  },
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: tokens.radii.lg,
+  },
+  linkText: {
+    flex: 1,
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14,
   },
   btnRow: {
     flexDirection: "row",
     gap: 10,
   },
-  actionBtnHalf: {
+  btnHalf: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-    borderRadius: tokens.radii.full,
-    gap: 6,
-  },
-  actionBtnHalfText: {
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  outlineBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 11,
-    borderRadius: tokens.radii.full,
-    borderWidth: 1,
-    gap: 6,
-  },
-  outlineBtnText: {
-    fontSize: 12,
-    fontWeight: "700",
   },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
+  },
+  switchText: {
+    flex: 1,
+    gap: 8,
   },
 });
