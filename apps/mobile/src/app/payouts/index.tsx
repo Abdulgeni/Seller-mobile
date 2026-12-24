@@ -1,66 +1,88 @@
 import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, Card, tokens } from "@repo/ui";
+import { Ionicons } from "@expo/vector-icons";
+import { defaultApiClient, queryKeys } from "@repo/api";
+import { Button, fontFamilies, Skeleton, t, tokens } from "@repo/ui";
+import { formatMoney } from "../../features/dashboard/dashboardFormat";
 import { BiometricGate } from "../../features/security/BiometricGate";
 import { useBiometricSecurityStore } from "../../features/security/biometricAuth";
+import { useAppTheme } from "../../features/theme/ThemeContext";
+
+// The pending amount comes from the same dashboard figures as the Home tab, so the two never
+// disagree. The app has no payouts API yet, so it does not invent a balance, an account,
+// a settlement date or past settlements, and it says so instead.
+const hero = tokens.colors.dark;
+
+type IconName = keyof typeof Ionicons.glyphMap;
 
 export default function PayoutsScreen(): React.JSX.Element {
   const lock = useBiometricSecurityStore((s) => s.lock);
+  const { colors } = useAppTheme();
+
+  const { data: kpis, isLoading } = useQuery({
+    queryKey: queryKeys.dashboard.kpis(),
+    queryFn: () => defaultApiClient.getDashboardKpis(),
+  });
+
+  const cardStyle = [styles.card, { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }];
+
+  const emptyRow = (icon: IconName, title: string, body: string) => (
+    <View style={styles.emptyRow}>
+      <View style={[styles.emptyIcon, { backgroundColor: colors.bgRaised }]}>
+        <Ionicons name={icon} size={18} color={colors.textSecondary} />
+      </View>
+      <View style={styles.emptyText}>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{title}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>{body}</Text>
+      </View>
+    </View>
+  );
 
   return (
-    <BiometricGate title="Financial Payouts & Bank Credentials">
-      <ScrollView contentContainerStyle={styles.container}>
+    <BiometricGate title="Payouts">
+      <ScrollView style={{ backgroundColor: colors.bgCanvas }} contentContainerStyle={styles.container}>
         <View style={styles.topBar}>
-          <Text style={styles.secureHeader}>🔒 Verified Biometric Session</Text>
-          <Button title="Lock Now" variant="outline" size="sm" onPress={lock} />
+          <View style={[styles.sessionPill, { backgroundColor: colors.accentSubtle }]}>
+            <Ionicons name="shield-checkmark" size={14} color={colors.accent} />
+            <Text style={[styles.sessionText, { color: colors.accent }]}>Unlocked for this session</Text>
+          </View>
+          <Button title="Lock" variant="outline" size="sm" onPress={lock} />
         </View>
 
-        <Card>
-          <Text style={styles.cardHeading}>Available Balance</Text>
-          <Text style={styles.balanceValue}>ETB 189,400.00</Text>
-          <Text style={styles.balanceSubtext}>Next automated settlement on Friday</Text>
+        {/* Pending payout */}
+        <View style={styles.heroCard}>
+          <Text style={styles.heroLabel}>{t("dashboard.pendingPayouts").toUpperCase()}</Text>
+          {isLoading || !kpis ? (
+            <Skeleton height={44} width="70%" borderRadius={tokens.radii.md} />
+          ) : (
+            <Text style={styles.heroAmount}>{formatMoney(kpis.currency, kpis.pendingPayoutAmount)}</Text>
+          )}
+          <Text style={styles.heroNote}>Sales that are settled and waiting to be paid out to you.</Text>
+          <View style={styles.heroDivider} />
+          <Button title="Request payout" variant="gold" disabled onPress={() => {}} />
+          <Text style={styles.heroCaption}>Payout requests aren't connected in this version of the app yet.</Text>
+        </View>
 
-          <View style={{ marginTop: tokens.spacing.md }}>
-            <Button
-              title="Request Instant Payout (Telebirr / CBE)"
-              onPress={() => {}}
-            />
+        {/* Account */}
+        <View style={cardStyle}>
+          <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>PAYOUT ACCOUNT</Text>
+          {emptyRow(
+            "wallet-outline",
+            "No payout account on file",
+            "Adding a Telebirr or CBE Birr account isn't available in the app yet.",
+          )}
+          <View style={[styles.feeRow, { borderTopColor: colors.borderSubtle }]}>
+            <Text style={[styles.feeLabel, { color: colors.textSecondary }]}>Platform fee</Text>
+            <Text style={[styles.feeValue, { color: colors.textPrimary }]}>0% {"\u00B7"} single-vendor store</Text>
           </View>
-        </Card>
+        </View>
 
-        <Card>
-          <Text style={styles.cardHeading}>Payout Destination</Text>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Settlement Channel:</Text>
-            <Text style={styles.detailValue}>Telebirr SuperApp / CBE Birr</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Phone / Account:</Text>
-            <Text style={styles.detailValue}>+251 911 *** 456</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Platform Split Cut:</Text>
-            <Text style={styles.detailValue}>0.0% (Single-Vendor MVP)</Text>
-          </View>
-        </Card>
-
-        <Card>
-          <Text style={styles.cardHeading}>Recent Settlements</Text>
-          <View style={styles.payoutRow}>
-            <View>
-              <Text style={styles.payoutRef}>BATCH-2026-10-24</Text>
-              <Text style={styles.payoutDate}>24 Oct 2026, 06:00 AM</Text>
-            </View>
-            <Text style={styles.payoutAmount}>ETB 385,000.00</Text>
-          </View>
-          <View style={styles.payoutRow}>
-            <View>
-              <Text style={styles.payoutRef}>BATCH-2026-10-17</Text>
-              <Text style={styles.payoutDate}>17 Oct 2026, 06:00 AM</Text>
-            </View>
-            <Text style={styles.payoutAmount}>ETB 318,500.00</Text>
-          </View>
-        </Card>
+        {/* History */}
+        <View style={cardStyle}>
+          <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>SETTLEMENTS</Text>
+          {emptyRow("time-outline", "No settlements yet", "Completed payouts will be listed here with their dates and amounts.")}
+        </View>
       </ScrollView>
     </BiometricGate>
   );
@@ -68,73 +90,121 @@ export default function PayoutsScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   container: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.md,
+    padding: 20,
+    paddingBottom: 48,
+    gap: 16,
   },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingBottom: tokens.spacing.xs,
+    gap: 12,
   },
-  secureHeader: {
+  sessionPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: tokens.radii.full,
+    flexShrink: 1,
+  },
+  sessionText: {
+    fontFamily: fontFamilies.bodyBold,
     fontSize: 12,
-    color: tokens.colors.light.success,
-    fontWeight: "700",
   },
-  cardHeading: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
-    marginBottom: tokens.spacing.xs,
+  heroCard: {
+    backgroundColor: hero.bgSurface,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: "rgba(212, 175, 106, 0.34)",
+    padding: 22,
+    gap: 10,
   },
-  balanceValue: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: tokens.colors.light.primary,
-    marginTop: tokens.spacing.xs,
+  heroLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.8,
+    color: hero.gold,
+  },
+  heroAmount: {
+    fontFamily: fontFamilies.display,
+    fontSize: 40,
+    lineHeight: 48,
+    letterSpacing: -1,
+    color: hero.textPrimary,
     fontVariant: ["tabular-nums"],
   },
-  balanceSubtext: {
+  heroNote: {
+    fontFamily: fontFamilies.body,
     fontSize: 13,
-    color: tokens.colors.light.contentMuted,
-    marginTop: tokens.spacing.xs,
+    lineHeight: 19,
+    color: hero.textSecondary,
   },
-  detailRow: {
+  heroDivider: {
+    height: 1,
+    backgroundColor: "rgba(212, 175, 106, 0.20)",
+    marginVertical: 6,
+  },
+  heroCaption: {
+    fontFamily: fontFamilies.bodyMedium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: hero.textSecondary,
+    textAlign: "center",
+  },
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  cardLabel: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
+  },
+  emptyRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: tokens.spacing.xs,
+    gap: 12,
+    alignItems: "flex-start",
   },
-  detailLabel: {
-    fontSize: 14,
-    color: tokens.colors.light.contentSecondary,
+  emptyIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  detailValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
+  emptyText: {
+    flex: 1,
+    gap: 3,
   },
-  payoutRow: {
+  emptyTitle: {
+    fontFamily: fontFamilies.bodyBold,
+    fontSize: 14.5,
+  },
+  emptyBody: {
+    fontFamily: fontFamilies.body,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  feeRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: tokens.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.light.border,
+    borderTopWidth: 1,
+    paddingTop: 12,
+    gap: 12,
   },
-  payoutRef: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: tokens.colors.light.contentPrimary,
+  feeLabel: {
+    fontFamily: fontFamilies.body,
+    fontSize: 13,
   },
-  payoutDate: {
-    fontSize: 12,
-    color: tokens.colors.light.contentMuted,
-  },
-  payoutAmount: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: tokens.colors.light.success,
-    fontVariant: ["tabular-nums"],
+  feeValue: {
+    fontFamily: fontFamilies.bodySemiBold,
+    fontSize: 13,
+    flexShrink: 1,
+    textAlign: "right",
   },
 });

@@ -1,6 +1,8 @@
 import React, { useEffect } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
-import { Button, Card, tokens } from "@repo/ui";
+import { Ionicons } from "@expo/vector-icons";
+import { Button, fontFamilies } from "@repo/ui";
+import { useAppTheme } from "../theme/ThemeContext";
 import { useBiometricSecurityStore } from "./biometricAuth";
 
 export interface BiometricGateProps {
@@ -10,11 +12,12 @@ export interface BiometricGateProps {
 
 export function BiometricGate({
   children,
-  title = "Financial Security Gate",
+  title = "Financial details",
 }: BiometricGateProps): React.JSX.Element {
   const isAuthenticated = useBiometricSecurityStore((s) => s.isAuthenticated);
   const authenticate = useBiometricSecurityStore((s) => s.authenticate);
   const handleAppStateChange = useBiometricSecurityStore((s) => s.handleAppStateChange);
+  const { isDark, colors } = useAppTheme();
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", handleAppStateChange);
@@ -23,19 +26,30 @@ export function BiometricGate({
 
   if (!isAuthenticated) {
     return (
-      <View style={styles.lockContainer}>
-        <Card style={styles.lockCard}>
-          <Text style={styles.lockIcon}>🛡️</Text>
-          <Text style={styles.lockTitle}>{title}</Text>
-          <Text style={styles.lockDesc}>
-            Biometric authentication (fingerprint, Face ID, or passcode) is required to view financial
-            payouts and sensitive banking credentials.
+      <View style={[styles.lockContainer, { backgroundColor: colors.bgCanvas }]}>
+        <View
+          style={[
+            styles.lockCard,
+            {
+              backgroundColor: colors.bgSurface,
+              borderColor: isDark ? "rgba(212, 175, 106, 0.34)" : "rgba(142, 106, 40, 0.26)",
+            },
+          ]}
+        >
+          <View style={[styles.emblem, { backgroundColor: colors.goldSubtle, borderColor: colors.gold }]}>
+            <Ionicons name="shield-checkmark-outline" size={30} color={colors.gold} />
+          </View>
+          <Text style={[styles.lockTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {title}
           </Text>
-          <Button
-            title="Authenticate with Biometrics / PIN"
-            onPress={() => void authenticate()}
-          />
-        </Card>
+          <Text style={[styles.lockDesc, { color: colors.textSecondary }]}>
+            Confirm it's you with Face ID, fingerprint or your phone passcode. If this phone has none set up, it opens
+            for this session. It locks again after five minutes in the background.
+          </Text>
+          <View style={styles.buttonWrap}>
+            <Button title="Unlock" variant="gold" size="lg" onPress={() => void authenticate()} />
+          </View>
+        </View>
       </View>
     );
   }
@@ -46,28 +60,40 @@ export function BiometricGate({
 const styles = StyleSheet.create({
   lockContainer: {
     flex: 1,
-    padding: tokens.spacing.md,
+    padding: 20,
     justifyContent: "center",
-    backgroundColor: tokens.colors.light.background,
   },
   lockCard: {
     alignItems: "center",
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    borderRadius: 28,
+    borderWidth: 1,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+    gap: 14,
   },
-  lockIcon: {
-    fontSize: 48,
+  emblem: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
   },
   lockTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: tokens.colors.light.contentPrimary,
+    fontFamily: fontFamilies.display,
+    fontSize: 26,
+    letterSpacing: -0.4,
     textAlign: "center",
   },
   lockDesc: {
-    fontSize: 13,
-    color: tokens.colors.light.contentSecondary,
+    fontFamily: fontFamilies.body,
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: "center",
-    lineHeight: 18,
+  },
+  buttonWrap: {
+    alignSelf: "stretch",
+    marginTop: 6,
   },
 });
