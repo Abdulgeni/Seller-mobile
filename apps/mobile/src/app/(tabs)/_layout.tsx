@@ -1,14 +1,27 @@
 import React from "react";
 import { Tabs } from "expo-router";
-import { t, tokens } from "@repo/ui";
+import { fontFamilies, t } from "@repo/ui";
 import { LuxuryFloatingDock } from "../../features/navigation/LuxuryFloatingDock";
+import { useAppTheme } from "../../features/theme/ThemeContext";
 
 export default function TabsLayout(): React.JSX.Element {
+  const { colors } = useAppTheme();
+
+  // Headers follow the seller's day/night setting and use the brand serif.
+  const themedHeader = {
+    headerShown: true,
+    headerStyle: { backgroundColor: colors.bgCanvas },
+    headerShadowVisible: false,
+    headerTintColor: colors.textPrimary,
+    headerTitleStyle: { fontFamily: fontFamilies.display, fontSize: 20 },
+  } as const;
+
   return (
     <Tabs
       tabBar={(props) => <LuxuryFloatingDock {...props} />}
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: colors.bgCanvas },
       }}
     >
       <Tabs.Screen
@@ -22,30 +35,21 @@ export default function TabsLayout(): React.JSX.Element {
         name="orders"
         options={{
           title: t("nav.orders"),
-          headerShown: true,
-          headerStyle: { backgroundColor: tokens.colors.light.surface },
-          headerTintColor: tokens.colors.light.contentPrimary,
-          headerTitleStyle: { fontWeight: "700" },
+          headerShown: false,
         }}
       />
       <Tabs.Screen
         name="products"
         options={{
           title: t("nav.products"),
-          headerShown: true,
-          headerStyle: { backgroundColor: tokens.colors.light.surface },
-          headerTintColor: tokens.colors.light.contentPrimary,
-          headerTitleStyle: { fontWeight: "700" },
+          ...themedHeader,
         }}
       />
       <Tabs.Screen
         name="ops"
         options={{
           title: t("nav.ops"),
-          headerShown: true,
-          headerStyle: { backgroundColor: tokens.colors.light.surface },
-          headerTintColor: tokens.colors.light.contentPrimary,
-          headerTitleStyle: { fontWeight: "700" },
+          ...themedHeader,
         }}
       />
     </Tabs>
